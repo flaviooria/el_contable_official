@@ -47,7 +47,7 @@ mise run format  # formatea y aplica los arreglos automáticos
 
 ## Git
 
-- **Conventional Commits**: `type: resumen en imperativo, minúscula y sin punto` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`…). El cuerpo explica el porqué.
+- **Conventional Commits**: `type: resumen en imperativo, minúscula y sin punto` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`…), y usaando gitmoji p.e: feat(scope): 🎉 Init project. Ver https://gitmoji.dev/. El cuerpo explica el porqué.
 - **Sin `Co-Authored-By` ni ninguna otra marca de IA** en los commits.
 - Una rama por funcionalidad (`feat/...`); `main` siempre estable.
 - Antes de commitear: `mise run check` en verde y nada de secretos. `.env`, `secrets/` y `data/` están en `.gitignore`.
