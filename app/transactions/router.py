@@ -10,12 +10,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from app.accounts.service import get_account, list_accounts
 from app.categories.service import user_categories
 from app.db import Db
+from app.people.service import link_transaction, links_by_transaction, list_people
 from app.periods.service import list_periods, payroll_key
 from app.periods.service import set_payroll as set_payroll_rule
 from app.pots.service import assign_expense, list_pots
 from app.security import CurrentUser, User
 from app.templating import templates
 from app.transactions import service
+from app.transactions.parsing import parse_amount_cents
 from app.transactions.service import TransactionFilters
 
 router = APIRouter(prefix="/transactions")
@@ -29,7 +31,7 @@ def _parse_date(value: str) -> date | None:
 
 
 def parse_filters(
-    date_from: str = "", date_to: str = "", account_id: str = "", q: str = ""
+    date_from: str = "", date_to: str = "", account_id: str = "", q: str = "", kind: str = ""
 ) -> TransactionFilters:
     """HTML forms send empty strings for blank fields, so parse leniently instead of returning 422."""
     return TransactionFilters(
@@ -37,6 +39,7 @@ def parse_filters(
         date_to=_parse_date(date_to),
         account_id=int(account_id) if account_id.isdigit() else None,
         query=q.strip(),
+        kind="fixed" if kind == "fixed" else "variable" if kind == "variable" else "",
     )
 
 
@@ -85,6 +88,8 @@ def transactions_page(
             "filters": filters,
             "accounts": list_accounts(conn, user.id),
             "transactions": transactions,
+            "people": list_people(conn, user.id),
+            "debt_links": links_by_transaction(conn, user.id, [row["id"] for row in transactions]),
             "pagination": {
                 "page": current,
                 "pages": pages,
@@ -192,6 +197,28 @@ def set_pot(
         raise HTTPException(status_code=404)
     if _wants_json(request):
         return JSONResponse({"pot_id": pot_id})
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+@router.post("/{transaction_id}/person")
+def link_person(
+    conn: Db,
+    user: CurrentUser,
+    transaction_id: int,
+    person_id: Annotated[int, Form()],
+    amount: Annotated[str, Form()],
+    return_query: Annotated[str, Form()] = "",
+) -> Response:
+    """Part of this movement is with a person: an expense paid for them / a payment from or to them."""
+    cents = parse_amount_cents(amount)
+    if cents is None or cents <= 0:
+        raise HTTPException(status_code=400, detail="Escribe un importe positivo, p. ej. 30 o 12,50.")
+    try:
+        linked = link_transaction(conn, user.id, person_id, transaction_id, cents)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if not linked:
+        raise HTTPException(status_code=404)
     return RedirectResponse(f"/transactions?{return_query}", status_code=303)
 
 

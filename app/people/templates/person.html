@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ person.name }} · El Contable{% endblock %}
+{% block content %}
+<p class="small mb-1"><a href="/people">← Personas</a></p>
+<h1 class="h3 mb-1">{{ person.name }}</h1>
+<p class="fs-4">{% include "debt_balance.html" %}</p>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if message %}<div class="alert {{ 'alert-success' if sent == 'sent' else 'alert-warning' }}" role="status">{{ message }}</div>{% endif %}
+
+<section class="card mb-4" aria-labelledby="manual-title">
+  <div class="card-header"><h2 id="manual-title" class="h6 mb-0">Apuntar a mano (sin movimiento en tu banco)</h2></div>
+  <div class="card-body">
+    <form method="post" action="/people/{{ person.id }}/entries" class="row g-2 align-items-end">
+      <div class="col-12 col-md-3">
+        <label for="direction" class="form-label">Qué ha pasado</label>
+        <select class="form-select" id="direction" name="direction">
+          <option value="i_owe">Pagó por mí: le debo</option>
+          <option value="owes_me">Le dejé dinero: me debe</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="amount" class="form-label">Importe</label>
+        <input type="text" inputmode="decimal" class="form-control" id="amount" name="amount" required placeholder="12,50">
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="entry_date" class="form-label">Fecha</label>
+        <input type="date" class="form-control" id="entry_date" name="entry_date" value="{{ today }}">
+      </div>
+      <div class="col-12 col-md-3">
+        <label for="note" class="form-label">Concepto</label>
+        <input type="text" class="form-control" id="note" name="note" maxlength="200" placeholder="p. ej. entradas de cine">
+      </div>
+      <div class="col-auto"><button type="submit" class="btn btn-primary">Apuntar</button></div>
+    </form>
+  </div>
+</section>
+
+<h2 class="h5">Historial</h2>
+{% if entries %}
+<div class="table-responsive mb-4">
+<table class="table table-sm align-middle">
+  <thead><tr><th>Fecha</th><th>Concepto</th><th>Quién pagó</th><th class="text-end">Importe</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
+  <tbody>
+  {% for entry in entries %}
+    <tr>
+      <td class="text-nowrap">{{ entry.date | short_date }}</td>
+      <td>{{ entry.note or "—" }}{% if entry.from_bank %} <span class="badge text-bg-light">de tu banco</span>{% endif %}</td>
+      <td>{{ "Tú" if entry.amount_cents > 0 else person.name }}</td>
+      <td class="text-end text-nowrap {{ 'text-success' if entry.amount_cents > 0 else 'text-danger' }}">{{ (entry.amount_cents / 100) | eur }}</td>
+      <td class="text-end">
+        <form method="post" action="/people/{{ person.id }}/entries/{{ entry.id }}/delete" data-confirm="¿Borrar este apunte?">
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0">Borrar</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-body-secondary">Sin apuntes todavía.</p>
+{% endif %}
+
+<section class="card mb-4" aria-labelledby="statement-title">
+  <div class="card-header"><h2 id="statement-title" class="h6 mb-0">Extracto para {{ person.name }}</h2></div>
+  <div class="card-body">
+    <p class="small text-body-secondary">Es lo que recibirá: solo lo que compartís, sin el resto de tus movimientos. Si responde, el correo te llega a ti.</p>
+    <pre class="p-2 rounded bg-body-tertiary small" tabindex="0">{{ statement }}</pre>
+    <form method="post" action="/people/{{ person.id }}/email" class="row g-2 align-items-end mb-2">
+      <div class="col-12 col-md-6">
+        <label for="email" class="form-label">Correo de {{ person.name }}</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{ person.email }}" maxlength="200">
+      </div>
+      <div class="col-auto"><button type="submit" class="btn btn-outline-secondary">Guardar correo</button></div>
+    </form>
+    {% if person.email %}
+    <form method="post" action="/people/{{ person.id }}/send" data-confirm="¿Enviar el extracto a {{ person.email }}?">
+      <button type="submit" class="btn btn-primary">✉ Enviar extracto a {{ person.email }}</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<form method="post" action="/people/{{ person.id }}/delete"
+      data-confirm="¿Borrar a {{ person.name }} y todos sus apuntes? Tus movimientos del banco no se tocan.">
+  <button type="submit" class="btn btn-outline-danger btn-sm">Borrar a {{ person.name }}</button>
+</form>
+{% endblock %}

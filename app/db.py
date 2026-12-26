@@ -75,6 +75,25 @@ CREATE TABLE IF NOT EXISTS pot_entries (
     note TEXT NOT NULL DEFAULT '',
     leftover_of TEXT  -- start of the pay period whose leftover this is (sent once per period)
 );
+-- People the user shares expenses with. Balance > 0: they owe the user; < 0: the user owes them.
+CREATE TABLE IF NOT EXISTS people (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    name TEXT NOT NULL COLLATE NOCASE,
+    email TEXT NOT NULL DEFAULT '',
+    UNIQUE (user_id, name)
+);
+-- + : the user paid for them or lent them money; - : they paid for the user or paid the user back.
+-- transaction_id links the bank movement it comes from (NULL: written by hand, nothing in the bank).
+CREATE TABLE IF NOT EXISTS debt_entries (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    person_id INTEGER NOT NULL REFERENCES people(id),
+    date TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    transaction_id INTEGER REFERENCES transactions(id)
+);
 -- The user's payroll as 'folded concept|' (a rule_key prefix): each one starts a pay period.
 CREATE TABLE IF NOT EXISTS payroll_rules (
     user_id INTEGER PRIMARY KEY REFERENCES users(id),

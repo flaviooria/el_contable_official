@@ -26,7 +26,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 
 ## Estructura (vertical slicing)
 
-`app/<feature>/{router.py, service.py, templates/}` para `auth`, `admin`, `accounts`, `transactions`, `categories`, `periods`, `pots` y `reports`. `db.py` contiene el esquema de SQLite y `security.py` las contraseñas (argon2), el JWT y las dependencias `CurrentUser` y `AdminUser`. Todas las consultas filtran por el `user_id` del JWT.
+`app/<feature>/{router.py, service.py, templates/}` para `auth`, `admin`, `accounts`, `transactions`, `categories`, `periods`, `pots`, `people` y `reports`. `db.py` contiene el esquema de SQLite y `security.py` las contraseñas (argon2), el JWT y las dependencias `CurrentUser` y `AdminUser`. Todas las consultas filtran por el `user_id` del JWT.
 
 ## Probar la imagen de producción en local
 

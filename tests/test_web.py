@@ -417,3 +417,12 @@ def test_mark_expense_fixed_from_web(login: LoginFactory, conn: sqlite3.Connecti
     assert client.post(f"/transactions/{expense_id}/fixed", data={"kind": "otro"}).status_code == 422
     bob = login("bob@example.com")
     assert bob.post(f"/transactions/{expense_id}/fixed", data={"kind": "variable"}).status_code == 404
+
+
+def test_kind_filter_in_the_page(login: LoginFactory) -> None:
+    client = login("alice@example.com")
+    _import(client, _create_account(client, "Principal"))
+    page = client.get("/transactions?kind=variable").text
+    assert '<option value="variable" selected>' in page
+    assert "Nomina empresa ejemplo" not in page  # incomes are neither fixed nor variable
+    assert client.get("/transactions?kind=otro").status_code == 200  # unknown value: no filter

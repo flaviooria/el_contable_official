@@ -37,6 +37,12 @@ def delete_account(conn: sqlite3.Connection, user_id: int, account_id: int) -> b
     """Deletes the account with its transactions and pots. False if it is not the user's."""
     if get_account(conn, user_id, account_id) is None:
         return False
+    # Debts stay (they are still owed), only without their bank movement.
+    conn.execute(
+        """UPDATE debt_entries SET transaction_id = NULL WHERE user_id = ? AND transaction_id IN
+           (SELECT id FROM transactions WHERE account_id = ? AND user_id = ?)""",
+        (user_id, account_id, user_id),
+    )
     conn.execute("DELETE FROM transactions WHERE account_id = ? AND user_id = ?", (account_id, user_id))
     conn.execute(
         "DELETE FROM pot_entries WHERE pot_id IN (SELECT id FROM pots WHERE account_id = ? AND user_id = ?)",

@@ -12,6 +12,7 @@ from app.transactions.service import (
     TemplateError,
     TransactionFilters,
     apply_to_similar,
+    count_transactions,
     import_transactions,
     list_transactions,
     read_template,
@@ -267,3 +268,17 @@ def test_fixed_by_hand_and_by_monthly_repetition(conn: sqlite3.Connection) -> No
     assert fixed_by["Bizum casero 10"] == "recurring"
     for variable in ("Mercadona", "Cafe 09", "Nomina", "Cena sushi", "Transf. gimnasio 09"):
         assert fixed_by[variable] is None, variable  # the sushi dinner breaks "once a month" for 39,90
+
+
+def test_filter_by_fixed_or_variable(conn: sqlite3.Connection) -> None:
+    user_id, account_id = _user_with_account(conn, "kind@example.com")
+    import_transactions(conn, user_id, account_id, read_template(TEMPLATE_PATH.open("rb"))[0])
+    rows = list_transactions(conn, user_id, TransactionFilters())
+    expense = next(row for row in rows if row["amount_cents"] < 0)
+    set_fixed(conn, user_id, expense["id"], True)
+    fixed = list_transactions(conn, user_id, TransactionFilters(kind="fixed"))
+    variable = list_transactions(conn, user_id, TransactionFilters(kind="variable"))
+    assert [row["id"] for row in fixed] == [expense["id"]]
+    assert all(row["amount_cents"] < 0 and row["fixed_by"] is None for row in variable)
+    assert len(fixed) + len(variable) == sum(row["amount_cents"] < 0 for row in rows)  # incomes in neither
+    assert count_transactions(conn, user_id, TransactionFilters(kind="variable")) == len(variable)

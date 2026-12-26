@@ -8,7 +8,7 @@
     <label for="date_to" class="form-label">Hasta</label>
     <input type="date" class="form-control" id="date_to" name="date_to" value="{{ filters.date_to or '' }}">
   </div>
-  <div class="col-12 col-md-3">
+  <div class="col-12 col-md-2">
     <label for="account_id" class="form-label">Cuenta</label>
     <select class="form-select" id="account_id" name="account_id">
       <option value="">Todas</option>
@@ -17,7 +17,15 @@
       {% endfor %}
     </select>
   </div>
-  <div class="col-12 col-md-3">
+  <div class="col-6 col-md-2">
+    <label for="kind" class="form-label">Tipo</label>
+    <select class="form-select" id="kind" name="kind">
+      <option value="">Todos</option>
+      <option value="fixed" {{ "selected" if filters.kind == "fixed" }}>Gastos fijos</option>
+      <option value="variable" {{ "selected" if filters.kind == "variable" }}>Gastos variables</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
     <label for="q" class="form-label">Texto</label>
     <input type="search" class="form-control" id="q" name="q" value="{{ filters.query }}" placeholder="Concepto o categoría">
   </div>

@@ -46,7 +46,7 @@ def app_base_url() -> str:
     return os.environ.get("APP_BASE_URL", "http://localhost:8000").rstrip("/")
 
 
-def send_email(to: str, subject: str, body: str) -> None:
+def send_email(to: str, subject: str, body: str, reply_to: str = "") -> None:
     """Sends a plain-text email. Raises MailNotConfiguredError or smtplib/OSError on failure."""
     settings = smtp_settings()
     if settings is None:
@@ -55,6 +55,8 @@ def send_email(to: str, subject: str, body: str) -> None:
     message["From"] = settings.sender or settings.username
     message["To"] = to
     message["Subject"] = subject
+    if reply_to:
+        message["Reply-To"] = reply_to
     message.set_content(body)
 
     context = ssl.create_default_context()

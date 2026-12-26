@@ -2,7 +2,7 @@ import io
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
-from typing import IO
+from typing import IO, Literal
 
 import pandas as pd
 from openpyxl import Workbook
@@ -64,6 +64,7 @@ class TransactionFilters:
     date_to: date | None = None
     account_id: int | None = None
     query: str = ""
+    kind: Literal["", "fixed", "variable"] = ""  # expenses only; "" = everything, incomes included
 
 
 def _clean_text(values: pd.Series) -> pd.Series:
@@ -176,6 +177,12 @@ def _where(user_id: int, filters: TransactionFilters) -> tuple[str, list[object]
             " OR instr(lower(t.category), ?))"
         )
         params += [filters.query.lower()] * 3
+    if filters.kind == "fixed":
+        sql += f" AND ({_FIXED_BY}) IS NOT NULL"
+        params += [user_id] * 3
+    elif filters.kind == "variable":
+        sql += f" AND t.amount_cents < 0 AND ({_FIXED_BY}) IS NULL"
+        params += [user_id] * 3
     return sql, params
 
 

@@ -25,6 +25,7 @@
   Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
   (y se recordará en próximas importaciones). Gestiona tu lista en <a href="/categories">Categorías</a>.
   En <em>Tipo</em> marca cada gasto como fijo o variable: los que se repiten una vez al mes salen como fijos hasta que lo cambies.
+  En <em>Observaciones</em>, asigna un movimiento a una de tus <a href="/people">personas</a>: un gasto que pagaste por ellas o les devuelves, o un Bizum con el que te pagan.
   Si la cuenta tiene <a href="/pots">huchas</a>, elige con cuál se paga un gasto y la descontará.
   En un ingreso, pulsa <em>Es mi nómina</em>: cada nómina empieza un periodo (hasta el día antes de la siguiente).
   Escribe una nota en <em>Observaciones</em> y se guarda al salir del campo o pulsar Intro.
@@ -90,6 +91,25 @@
         {% endif %}
       </td>
       <td>
+        {% for link in debt_links.get(transaction.id, []) %}
+        <a class="d-block small" href="/people/{{ link.person_id }}">👤 {{ link.name }} · {{ (link.amount_cents / 100) | eur }}</a>
+        {% endfor %}
+        {% if people %}
+        <details class="small mb-1">
+          <summary class="text-primary">{{ "Repartir o es para alguien" if transaction.amount_cents < 0 else "Me lo paga alguien" }}</summary>
+          <form method="post" action="/transactions/{{ transaction.id }}/person" class="d-flex flex-wrap gap-1 mt-1">
+            <input type="hidden" name="return_query" value="{{ return_query }}">
+            <label class="visually-hidden" for="person-{{ transaction.id }}">Persona</label>
+            <select class="form-select form-select-sm w-auto" id="person-{{ transaction.id }}" name="person_id">
+              {% for person in people %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}
+            </select>
+            <label class="visually-hidden" for="person-amount-{{ transaction.id }}">Importe</label>
+            <input type="text" inputmode="decimal" class="form-control form-control-sm w-auto" size="7" id="person-amount-{{ transaction.id }}"
+                   name="amount" required value="{{ '%.2f' | format((transaction.amount_cents | abs) / 100) | replace('.', ',') }}">
+            <button type="submit" class="btn btn-sm btn-outline-primary">Asignar</button>
+          </form>
+        </details>
+        {% endif %}
         <form method="post" action="/transactions/{{ transaction.id }}/notes" data-autosave-form>
           <input type="hidden" name="return_query" value="{{ return_query }}">
           <label class="visually-hidden" for="notes-{{ transaction.id }}">Observaciones de {{ transaction.concept }}</label>

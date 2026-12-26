@@ -47,6 +47,29 @@
   </div>
 </section>
 
+{# Debts with people: not affected by the filters, they are what is pending today. #}
+{% if debtors or creditors %}
+<section class="card mb-4" aria-labelledby="debts-title">
+  <div class="card-header"><h2 id="debts-title" class="h5 mb-0">Cuentas con personas</h2></div>
+  <div class="card-body row g-3">
+    <div class="col-12 col-md-6">
+      <div class="text-body-secondary small">Te deben</div>
+      <div class="fs-4 text-success">{{ ((debtors | sum(attribute="balance_cents")) / 100) | eur }}</div>
+      <ul class="list-unstyled small mb-0">
+        {% for person in debtors %}<li><a href="/people/{{ person.id }}">{{ person.name }}</a> · {{ (person.balance_cents / 100) | eur }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="text-body-secondary small">Debes</div>
+      <div class="fs-4 text-danger">{{ ((-(creditors | sum(attribute="balance_cents"))) / 100) | eur }}</div>
+      <ul class="list-unstyled small mb-0">
+        {% for person in creditors %}<li><a href="/people/{{ person.id }}">{{ person.name }}</a> · {{ (-person.balance_cents / 100) | eur }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {# 2. Forecast #}
 {% if forecast %}
 {% set unit = "periodo" if forecast.is_period else "mes" %}
