@@ -16,6 +16,8 @@ Copia `.env.example` a `.env` (mise lo carga). Para que las invitaciones se env�
 
 Abre el enlace, elige tu contraseña y entrarás directamente. Si caduca, vuelve a ejecutar `create_admin` (con un usuario que ya existe genera un enlace nuevo, sirve para recuperar el acceso). El JWT de sesión dura 8 h, así que si cambias `CONTABLE_SECRET_KEY` se cierran todas las sesiones.
 
+Convenciones y decisiones de diseño: [AGENTS.md](AGENTS.md).
+
 ## Calidad
 
 ```bash
@@ -24,7 +26,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 
 ## Estructura (vertical slicing)
 
-`app/<feature>/{router.py, service.py, templates/}` para `auth`, `admin`, `accounts`, `transactions`, `categories` y `reports`. `db.py` contiene el esquema de SQLite y `security.py` las contraseñas (argon2), el JWT y las dependencias `CurrentUser` y `AdminUser`. Todas las consultas filtran por el `user_id` del JWT.
+`app/<feature>/{router.py, service.py, templates/}` para `auth`, `admin`, `accounts`, `transactions`, `categories`, `periods` y `reports`. `db.py` contiene el esquema de SQLite y `security.py` las contraseñas (argon2), el JWT y las dependencias `CurrentUser` y `AdminUser`. Todas las consultas filtran por el `user_id` del JWT.
 
 ## Probar la imagen de producción en local
 
