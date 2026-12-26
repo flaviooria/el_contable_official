@@ -188,7 +188,7 @@ def list_transactions(
     where, where_params = _where(user_id, filters)
     params: list[object] = [user_id] * 3 + where_params
     sql = f"""SELECT t.id, t.date, t.concept, t.description, t.amount_cents, t.balance_cents,
-                     t.category, t.notes, a.name AS account_name,
+                     t.category, t.notes, t.rule_key, a.name AS account_name,
                      CASE WHEN t.amount_cents >= 0 THEN NULL
                           WHEN t.fixed_manual IS NOT NULL THEN CASE WHEN t.fixed_manual THEN 'manual' END
                           WHEN t.id IN ({_RECURRING_IDS}) THEN 'recurring' END AS fixed_by

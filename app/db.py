@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS category_rules (
     category TEXT NOT NULL,
     PRIMARY KEY (user_id, key)
 );
+-- The user's payroll as 'folded concept|' (a rule_key prefix): each one starts a pay period.
+CREATE TABLE IF NOT EXISTS payroll_rules (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id),
+    rule_key TEXT NOT NULL
+);
 -- Each user's own list (seeded with the defaults on first use); "Ropa" and "ropa" are the same.
 CREATE TABLE IF NOT EXISTS categories (
     user_id INTEGER NOT NULL REFERENCES users(id),

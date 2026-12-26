@@ -1,4 +1,4 @@
-{# Shared filter bar: date range, account and free text. `action` is the page URL. #}
+{# Shared filter bar: date range, account and free text, plus pay-period shortcuts. `action` is the page URL. #}
 <form method="get" action="{{ action }}" class="row g-2 align-items-end mb-4">
   <div class="col-6 col-md-2">
     <label for="date_from" class="form-label">Desde</label>
@@ -26,3 +26,16 @@
     <a href="{{ action }}" class="btn btn-link">Limpiar</a>
   </div>
 </form>
+{% if periods %}
+<nav class="d-flex flex-wrap gap-2 align-items-center mb-4 small" aria-label="Periodos de nómina">
+  <span class="text-body-secondary">Periodos de nómina:</span>
+  {% for period in (periods | reverse | list)[:6] %}
+  {% set end = period.end.isoformat() if period.end else "" %}
+  {% set active = filters.date_from == period.start and (filters.date_to or None) == period.end %}
+  <a class="btn btn-sm {{ 'btn-primary' if active else 'btn-outline-secondary' }}" {{ 'aria-current="true"' if active }}
+     href="{{ action }}?date_from={{ period.start.isoformat() }}&amp;date_to={{ end }}">
+    {{ period.start | short_date }} – {{ period.end | short_date if period.end else "hoy" }}
+  </a>
+  {% endfor %}
+</nav>
+{% endif %}

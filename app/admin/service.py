@@ -88,7 +88,14 @@ def set_active(conn: sqlite3.Connection, user_id: int, is_active: bool) -> bool:
 
 def delete_user(conn: sqlite3.Connection, user_id: int) -> bool:
     """Deletes the user and all their data (children first: foreign keys are enforced)."""
-    for table in ("transactions", "category_rules", "categories", "accounts", "password_tokens"):
+    for table in (
+        "transactions",
+        "category_rules",
+        "payroll_rules",
+        "categories",
+        "accounts",
+        "password_tokens",
+    ):
         conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))  # noqa: S608 (fixed table names)
     return conn.execute("DELETE FROM users WHERE id = ?", (user_id,)).rowcount > 0
 

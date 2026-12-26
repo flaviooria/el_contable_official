@@ -10,6 +10,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from app.accounts.service import get_account, list_accounts
 from app.categories.service import user_categories
 from app.db import Db
+from app.periods.service import list_periods, payroll_key
+from app.periods.service import set_payroll as set_payroll_rule
 from app.security import CurrentUser, User
 from app.templating import templates
 from app.transactions import service
@@ -94,6 +96,8 @@ def transactions_page(
             },
             "categories": user_categories(conn, user.id),
             "notes_max_length": service.MAX_NOTES_LENGTH,
+            "payroll_key": payroll_key(conn, user.id),
+            "periods": list_periods(conn, user.id),
             "imported": imported,
             "duplicates": duplicates,
             # After a full-page category save (no-JS fallback), come back to the same filters and page.
@@ -168,6 +172,16 @@ def set_fixed(
         raise HTTPException(status_code=404)
     if _wants_json(request):
         return JSONResponse({"kind": kind})
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+@router.post("/{transaction_id}/payroll")
+def set_payroll(
+    conn: Db, user: CurrentUser, transaction_id: int, return_query: Annotated[str, Form()] = ""
+) -> Response:
+    """This income is the payroll: its concept starts each pay period (replaces any previous choice)."""
+    if not set_payroll_rule(conn, user.id, transaction_id):
+        raise HTTPException(status_code=404)
     return RedirectResponse(f"/transactions?{return_query}", status_code=303)
 
 

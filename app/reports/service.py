@@ -1,7 +1,9 @@
 """Reports over a user's (already filtered) transactions. Inputs in cents, outputs in euros."""
 
+import itertools
 import sqlite3
 from collections.abc import Sequence
+from datetime import date, timedelta
 from typing import TypedDict
 
 import pandas as pd
@@ -27,12 +29,22 @@ class AntExpense(TypedDict):
     monthly_average: float
 
 
+class PendingFixed(TypedDict):
+    concept: str
+    amount: float
+
+
 class SpendingForecast(TypedDict):
-    month: str
+    start: str  # ISO dates of the window: a pay period, or a calendar month without payroll
+    end: str
+    is_period: bool
+    end_is_estimate: bool  # open period: assumed as long as the previous one
     day: int
-    days_in_month: int
+    days_total: int
     spent: float
     fixed: float
+    pending: list[PendingFixed]  # last window's fixed expenses not paid yet in this one
+    pending_total: float
     variable: float
     daily_variable: float
     projected: float
@@ -97,32 +109,82 @@ def ant_expenses(frame: pd.DataFrame, max_amount_cents: int = 1000, min_count: i
     ]
 
 
-def spending_forecast(frame: pd.DataFrame) -> SpendingForecast | None:
-    """Forecast for the latest month with data: fixed expenses as they are + variable ones extrapolated.
+Window = tuple[date, date]  # inclusive
+
+
+def _windows(reference: date, period_starts: Sequence[date]) -> tuple[Window, list[Window], bool, bool]:
+    """(current window, previous ones newest first, is a pay period, end is an estimate)."""
+    starts = sorted(start for start in period_starts if start <= reference)
+    if not starts:
+        first = reference.replace(day=1)
+        months = [first]
+        for _ in range(3):
+            months.append((months[-1] - timedelta(days=1)).replace(day=1))
+        windows = [
+            (month, (month + timedelta(days=32)).replace(day=1) - timedelta(days=1)) for month in months
+        ]
+        return windows[0], windows[1:], False, False
+    later = sorted(start for start in period_starts if start > reference)
+    windows = [(start, following - timedelta(days=1)) for start, following in itertools.pairwise(starts)]
+    current_start = starts[-1]
+    if later:
+        return (current_start, later[0] - timedelta(days=1)), windows[::-1], True, False
+    length = (windows[-1][1] - windows[-1][0]).days + 1 if windows else 30
+    return (current_start, current_start + timedelta(days=length - 1)), windows[::-1], True, True
+
+
+def spending_forecast(frame: pd.DataFrame, period_starts: Sequence[date] = ()) -> SpendingForecast | None:
+    """Forecast for the window (pay period, or month) of the latest movement: fixed expenses as they are,
+    plus the previous window's fixed ones still to come, plus variable ones extrapolated per day.
 
     Extrapolating everything per day would turn a 650 EUR rent paid on day 3 into ~6.500 EUR a month.
     """
     if frame.empty:
         return None
-    reference = frame["date"].max()
-    month = reference.to_period("M")
-    day, days_in_month = int(reference.day), int(reference.days_in_month)
-    current = frame[frame["month"] == month]
+    reference = frame["date"].max().date()
+    (start, end), previous, is_period, end_is_estimate = _windows(reference, period_starts)
+    dates = frame["date"].dt.date
+
+    def window(bounds: Window) -> pd.DataFrame:
+        selected: pd.DataFrame = frame[
+            (dates >= bounds[0]) & (dates <= bounds[1]) & (frame["expense_cents"] > 0)
+        ]
+        return selected
+
+    current = window((start, end))
     is_fixed = current["is_fixed"]
     fixed = int(current.loc[is_fixed, "expense_cents"].sum())
     variable = int(current.loc[~is_fixed, "expense_cents"].sum())
-    by_month = frame.groupby("month")["expense_cents"].sum().sort_index()
-    previous = by_month[by_month.index < month].tail(3)
+    pending: list[PendingFixed] = []
+    if previous:
+        paid_concepts = set(current["concept"].str.lower())
+        paid_amounts = set(current["expense_cents"])
+        last = window(previous[0])
+        for row in last[last["is_fixed"]].to_dict("records"):
+            # Paid already if the same concept or the same amount shows up (a transfer may change its text).
+            if row["concept"].lower() not in paid_concepts and row["expense_cents"] not in paid_amounts:
+                pending.append(PendingFixed(concept=str(row["concept"]), amount=row["expense_cents"] / 100))
+    pending_cents = round(sum(item["amount"] for item in pending) * 100)
+    first_day = frame["date"].min().date()
+    # Only windows the data covers: a month before the first import is unknown, not 0 EUR.
+    totals = [int(window(bounds)["expense_cents"].sum()) for bounds in previous[:3] if bounds[1] >= first_day]
+    days_total = (end - start).days + 1
+    day = min((reference - start).days + 1, days_total)
     return SpendingForecast(
-        month=str(month),
+        start=start.isoformat(),
+        end=end.isoformat(),
+        is_period=is_period,
+        end_is_estimate=end_is_estimate,
         day=day,
-        days_in_month=days_in_month,
+        days_total=days_total,
         spent=(fixed + variable) / 100,
         fixed=fixed / 100,
+        pending=pending,
+        pending_total=pending_cents / 100,
         variable=variable / 100,
         daily_variable=round(variable / day / 100, 2),
-        projected=round((fixed + variable / day * days_in_month) / 100, 2),
-        previous_average=round(float(previous.mean()) / 100, 2) if len(previous) else None,
+        projected=round((fixed + pending_cents + variable / day * days_total) / 100, 2),
+        previous_average=round(sum(totals) / len(totals) / 100, 2) if totals else None,
     )
 
 
@@ -148,7 +210,7 @@ class Report(TypedDict):
     forecast: SpendingForecast | None
 
 
-def build_report(frame: pd.DataFrame, ant_max_cents: int) -> Report:
+def build_report(frame: pd.DataFrame, ant_max_cents: int, period_starts: Sequence[date] = ()) -> Report:
     """Everything the dashboard and the Excel export show, computed once."""
     months = monthly_summary(frame)
     income = sum(month["income"] for month in months)
@@ -167,5 +229,5 @@ def build_report(frame: pd.DataFrame, ant_max_cents: int) -> Report:
             yearly=round(ant_monthly * 12, 2),
             percent=round(100 * ant_total / expenses, 1) if expenses else 0,
         ),
-        forecast=spending_forecast(frame),
+        forecast=spending_forecast(frame, period_starts),
     )

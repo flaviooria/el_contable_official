@@ -1,3 +1,5 @@
+from datetime import date
+
 from app.categories.service import DEFAULT_CATEGORIES, classify, rule_key
 from app.reports.service import (
     ant_expenses,
@@ -69,14 +71,46 @@ def test_ant_expenses() -> None:
 def test_spending_forecast() -> None:
     forecast = spending_forecast(to_frame(_rows()))  # type: ignore[arg-type]
     assert forecast == {
-        "month": "2026-08",
+        "start": "2026-08-01",  # no payroll marked: calendar month
+        "end": "2026-08-31",
+        "is_period": False,
+        "end_is_estimate": False,
         "day": 20,
-        "days_in_month": 31,
+        "days_total": 31,
         "spent": 206.0,
         "fixed": 15.0,  # Netflix: counted once, not per day
+        "pending": [],
+        "pending_total": 0.0,
         "variable": 191.0,
         "daily_variable": 9.55,
         "projected": round((1500 + 19100 / 20 * 31) / 100, 2),
         "previous_average": 300.0,
     }
     assert spending_forecast(to_frame([])) is None
+
+
+def test_spending_forecast_by_pay_period_with_pending_fixed() -> None:
+    rows = [
+        {"date": "2026-07-28", "concept": "Nómina", "amount_cents": 150000, "category": "Ingresos"},
+        {
+            "date": "2026-07-29",
+            "concept": "Alquiler",
+            "amount_cents": -65000,
+            "category": "Otros",
+            "fixed_by": "manual",
+        },
+        {"date": "2026-08-10", "concept": "Mercadona", "amount_cents": -20000, "category": "Supermercado"},
+        {"date": "2026-08-27", "concept": "Nómina", "amount_cents": 150000, "category": "Ingresos"},
+        {"date": "2026-08-30", "concept": "Mercadona", "amount_cents": -6000, "category": "Supermercado"},
+    ]
+    forecast = spending_forecast(to_frame(rows), [date(2026, 7, 28), date(2026, 8, 27)])  # type: ignore[arg-type]
+    assert forecast is not None
+    assert (forecast["start"], forecast["end"], forecast["end_is_estimate"]) == (
+        "2026-08-27",
+        "2026-09-25",
+        True,
+    )
+    assert (forecast["day"], forecast["days_total"]) == (4, 30)  # as long as the previous period
+    assert forecast["pending"] == [{"concept": "Alquiler", "amount": 650.0}]  # rent not paid yet this period
+    assert forecast["projected"] == round(650 + 60 / 4 * 30, 2)
+    assert forecast["previous_average"] == 850.0

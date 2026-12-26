@@ -49,38 +49,61 @@
 
 {# 2. Forecast #}
 {% if forecast %}
+{% set unit = "periodo" if forecast.is_period else "mes" %}
 <section class="card mb-4" aria-labelledby="forecast-title">
-  <div class="card-header"><h2 id="forecast-title" class="h5 mb-0">Proyección de gasto · {{ forecast.month | long_month }}</h2></div>
+  <div class="card-header"><h2 id="forecast-title" class="h5 mb-0">Proyección de gasto ·
+    {%- if forecast.is_period %} periodo del {{ forecast.start | short_date }} al {{ forecast.end | short_date }}
+    {%- if forecast.end_is_estimate %} <span class="fw-normal small">(fin estimado)</span>{% endif %}
+    {%- else %} {{ forecast.start[:7] | long_month }}{% endif %}</h2></div>
   <div class="card-body">
+    {% if period %}
     <p class="mb-2">
-      Previsión para final de mes: <strong class="fs-4">{{ forecast.projected | eur }}</strong>
-      <span class="text-body-secondary">(llevas {{ forecast.spent | eur }} a día {{ forecast.day }})</span>
+      Empezaste el periodo con <strong>{{ (period.payroll_cents / 100) | eur }}</strong> de nómina
+      {% if period.leftover_cents > 0 %}+ <strong>{{ (period.leftover_cents / 100) | eur }}</strong> que te sobraron del anterior
+      {% elif period.leftover_cents < 0 %}y <strong class="text-danger">{{ (period.leftover_cents / 100) | eur }}</strong> en números rojos del anterior{% endif %}.
+    </p>
+    {% endif %}
+    <p class="mb-2">
+      Previsión para final de {{ unit }}: <strong class="fs-4">{{ forecast.projected | eur }}</strong>
+      <span class="text-body-secondary">(llevas {{ forecast.spent | eur }} en el día {{ forecast.day }} de {{ forecast.days_total }})</span>
     </p>
     <div class="row g-2 mb-3 small">
       <div class="col-12 col-md-6"><div class="p-2 rounded bg-body-tertiary h-100">
-        <strong>Fijos: {{ forecast.fixed | eur }}</strong><br>
+        <strong>Fijos: {{ (forecast.fixed + forecast.pending_total) | eur }}</strong>
+        {% if forecast.pending %}({{ forecast.fixed | eur }} pagados + {{ forecast.pending_total | eur }} pendientes){% endif %}<br>
         Los que marcas como fijos en Movimientos y los que se repiten cada mes. Se pagan una vez, así que se suman tal cual.
+        {% if forecast.pending %}
+        <ul class="mb-0 mt-1">
+          {% for item in forecast.pending %}<li>Pendiente: {{ item.concept }} · {{ item.amount | eur }}</li>{% endfor %}
+        </ul>
+        {% endif %}
       </div></div>
       <div class="col-12 col-md-6"><div class="p-2 rounded bg-body-tertiary h-100">
         <strong>Variables: {{ forecast.variable | eur }}</strong> (≈ {{ forecast.daily_variable | eur }} al día)<br>
-        El resto del gasto. A este ritmo serán {{ (forecast.projected - forecast.fixed) | eur }} al acabar el mes.
+        El resto del gasto. A este ritmo serán {{ (forecast.projected - forecast.fixed - forecast.pending_total) | eur }} al acabar el {{ unit }}.
       </div></div>
     </div>
     {% if forecast.previous_average is not none %}
       {% set difference = forecast.projected - forecast.previous_average %}
       <p class="mb-0">
-        En los meses anteriores gastaste de media <strong>{{ forecast.previous_average | eur }}</strong>:
+        En los {{ unit }}{{ "s" if forecast.is_period else "es" }} anteriores gastaste de media <strong>{{ forecast.previous_average | eur }}</strong>:
         {% if difference > 0 %}<span class="text-danger">vas {{ difference | eur }} por encima ▲</span>
         {% else %}<span class="text-success">vas {{ (-difference) | eur }} por debajo ▼</span>{% endif %}
       </p>
     {% else %}
-      <p class="mb-0 text-body-secondary small">Aún no hay meses anteriores con los que comparar.</p>
+      <p class="mb-0 text-body-secondary small">Aún no hay {{ unit }}{{ "s" if forecast.is_period else "es" }} anteriores con los que comparar.</p>
     {% endif %}
     {% call info("¿Cómo se calcula?") %}
-      Previsión = <strong>fijos</strong> + <strong>variables ÷ {{ forecast.day }} días × {{ forecast.days_in_month }} días</strong>.
-      Se usa el último mes con movimientos ({{ forecast.month | long_month }}) hasta el día del último movimiento importado.
-      Los fijos son las categorías «Préstamos y recibos» y «Suscripciones»: si un pago fijo cae en otra categoría
-      (p. ej. el alquiler), cámbialo en Movimientos y la previsión se corregirá. La media compara con hasta 3 meses anteriores.
+      Previsión = <strong>fijos pagados</strong> + <strong>fijos pendientes</strong>
+      + <strong>variables ÷ {{ forecast.day }} días × {{ forecast.days_total }} días</strong>.
+      {% if forecast.is_period %}
+      Cada periodo va de una nómina al día antes de la siguiente.
+      {% if forecast.end_is_estimate %}Como la próxima nómina aún no ha llegado, se supone que este periodo dura lo mismo que el anterior.{% endif %}
+      {% else %}
+      Se usa el último mes con movimientos. Marca tu nómina en Movimientos («Es mi nómina») para calcularlo por periodos de cobro.
+      {% endif %}
+      Los fijos pendientes son los fijos del {{ unit }} anterior que aún no aparecen en este (ni con el mismo concepto ni con el mismo importe).
+      La media compara con hasta 3 {{ unit }}{{ "s" if forecast.is_period else "es" }} anteriores.
     {% endcall %}
   </div>
 </section>

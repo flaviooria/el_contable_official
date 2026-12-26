@@ -25,6 +25,7 @@
   Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
   (y se recordará en próximas importaciones). Gestiona tu lista en <a href="/categories">Categorías</a>.
   En <em>Tipo</em> marca cada gasto como fijo o variable: los que se repiten una vez al mes salen como fijos hasta que lo cambies.
+  En un ingreso, pulsa <em>Es mi nómina</em>: cada nómina empieza un periodo (hasta el día antes de la siguiente).
   Escribe una nota en <em>Observaciones</em> y se guarda al salir del campo o pulsar Intro.
 </p>
 <div class="table-responsive">
@@ -64,6 +65,13 @@
           {% if transaction.fixed_by == "recurring" %}
           <span class="small text-body-secondary" data-autosave-hint>Detectado: se repite cada mes</span>
           {% endif %}
+        </form>
+        {% elif payroll_key and transaction.rule_key.startswith(payroll_key) %}
+        <span class="badge text-bg-success">Nómina</span>
+        {% else %}
+        <form method="post" action="/transactions/{{ transaction.id }}/payroll">
+          <input type="hidden" name="return_query" value="{{ return_query }}">
+          <button type="submit" class="btn btn-link btn-sm p-0 text-start">Es mi nómina</button>
         </form>
         {% endif %}
       </td>

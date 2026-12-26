@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from app.accounts.service import list_accounts
 from app.db import Db
+from app.periods.service import list_periods
 from app.reports import export, service
 from app.security import CurrentUser
 from app.templating import format_eur, format_long_month, format_short_date, templates
@@ -22,7 +23,9 @@ def dashboard(
     request: Request, conn: Db, user: CurrentUser, filters: Filters, ant_max: AntMax = 10
 ) -> Response:
     frame = service.to_frame(list_transactions(conn, user.id, filters))
-    report = service.build_report(frame, round(ant_max * 100))
+    periods = list_periods(conn, user.id)
+    report = service.build_report(frame, round(ant_max * 100), [period.start for period in periods])
+    forecast = report["forecast"]
     return templates.TemplateResponse(
         request,
         "dashboard.html",
@@ -31,6 +34,16 @@ def dashboard(
             "filters": filters,
             "accounts": list_accounts(conn, user.id),
             "ant_max": ant_max,
+            "periods": periods,
+            # The pay period the forecast is about: its payroll and what was left over from the previous one.
+            "period": next(
+                (
+                    p
+                    for p in periods
+                    if forecast and forecast["is_period"] and p.start.isoformat() == forecast["start"]
+                ),
+                None,
+            ),
             **report,
             "chart_data": {
                 "months": [format_long_month(month["month"]) for month in report["months"]],
@@ -60,7 +73,8 @@ def _describe_filters(
 def export_report(conn: Db, user: CurrentUser, filters: Filters, ant_max: AntMax = 10) -> Response:
     """Same data as the dashboard, with the same filters, as an Excel file."""
     transactions = list_transactions(conn, user.id, filters)
-    report = service.build_report(service.to_frame(transactions), round(ant_max * 100))
+    period_starts = [period.start for period in list_periods(conn, user.id)]
+    report = service.build_report(service.to_frame(transactions), round(ant_max * 100), period_starts)
     today = date.today()
     content = export.report_to_xlsx(
         report, transactions, _describe_filters(conn, user.id, filters, ant_max), today

@@ -9,12 +9,21 @@ from openpyxl import Workbook
 from openpyxl.styles import Font
 from openpyxl.worksheet.worksheet import Worksheet
 
-from app.reports.service import Report
-from app.templating import format_long_month
+from app.reports.service import Report, SpendingForecast
+from app.templating import format_long_month, format_short_date
 
 EURO_FORMAT = '#,##0.00 "€"'
 PERCENT_FORMAT = '0.0 "%"'
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def forecast_title(forecast: SpendingForecast) -> str:
+    """'periodo del 24/12/2026 al 22/01/2027 (estimado)' or 'diciembre de 2026'."""
+    if not forecast["is_period"]:
+        return format_long_month(forecast["start"][:7])
+    estimate = " (fin estimado)" if forecast["end_is_estimate"] else ""
+    start, end = format_short_date(forecast["start"]), format_short_date(forecast["end"])
+    return f"periodo del {start} al {end}{estimate}"
 
 
 def _append(sheet: Worksheet, values: Sequence[object], number_formats: dict[int, str] | None = None) -> None:
@@ -68,15 +77,18 @@ def report_to_xlsx(
     forecast = report["forecast"]
     if forecast:
         summary.append([])
-        summary.append([f"Proyección de gasto · {format_long_month(forecast['month'])}"])
+        summary.append([f"Proyección de gasto · {forecast_title(forecast)}"])
         summary.cell(summary.max_row, 1).font = Font(bold=True)
-        _append(summary, ["Previsión a final de mes", forecast["projected"]], money)
+        _append(summary, ["Previsión al final", forecast["projected"]], money)
         _append(summary, [f"Gastado hasta el día {forecast['day']}", forecast["spent"]], money)
-        _append(summary, ["Fijos", forecast["fixed"]], money)
+        _append(summary, ["Fijos pagados", forecast["fixed"]], money)
+        for pending in forecast["pending"]:
+            _append(summary, [f"Fijo pendiente: {pending['concept']}", pending["amount"]], money)
         _append(summary, ["Variables", forecast["variable"]], money)
         _append(summary, ["Variables al día", forecast["daily_variable"]], money)
         if forecast["previous_average"] is not None:
-            _append(summary, ["Media de meses anteriores", forecast["previous_average"]], money)
+            label = "periodos" if forecast["is_period"] else "meses"
+            _append(summary, [f"Media de {label} anteriores", forecast["previous_average"]], money)
     ants = report["ant_summary"]
     summary.append([])
     summary.append(["Gastos hormiga"])
