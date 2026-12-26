@@ -68,13 +68,18 @@ jobs:
           chmod 700 ~/.ssh
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
 
-      - name: Log the VPS into GHCR
+      - name: Log the VPS into GHCR (only for a private image)
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_GHCR_USERNAME: ${{ secrets.VPS_GHCR_USERNAME }}
           VPS_GHCR_TOKEN: ${{ secrets.VPS_GHCR_TOKEN }}
         run: |
+          # A public image is pulled anonymously: without these secrets there is nothing to log in with.
+          if [ -z "$VPS_GHCR_TOKEN" ]; then
+            echo "No VPS_GHCR_TOKEN: pulling the image anonymously (it must be public)."
+            exit 0
+          fi
           # Token through stdin: never part of the remote command line (visible in `ps` on the VPS).
           printf '%s' "$VPS_GHCR_TOKEN" | ssh -o IdentitiesOnly=yes -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
             "docker login ghcr.io -u '$VPS_GHCR_USERNAME' --password-stdin"

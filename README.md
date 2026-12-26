@@ -44,11 +44,11 @@ GitHub Actions (`.github/workflows/deploy.yml`, lanzado a mano) pasa los tests, 
 Preparar el VPS (una vez):
 
 ```bash
-git clone <repo-v2> /opt/apps/el_contable_v2 && cd /opt/apps/el_contable_v2
+git clone https://github.com/flaviooria/<repo-v2>.git /opt/apps/el_contable_v2 && cd /opt/apps/el_contable_v2
 cp .env.prod.example .env.prod          # DOMAIN, CONTABLE_ADMIN_EMAIL, SMTP_*
 python3 scripts/generate_secrets.py     # pide las contraseñas sin mostrarlas; carpeta 0700, ficheros 0444
 ```
 
-Secrets del repo en GitHub: `VPS_HOST`, `VPS_USER`, `VPS_DEPLOY_KEY`, `VPS_KNOWN_HOSTS`, `VPS_GHCR_USERNAME`, `VPS_GHCR_TOKEN` (y opcionalmente la variable `VPS_DEPLOY_PATH`). Despliega desde *Actions → deploy → Run workflow*; el campo `git_sha` permite desplegar un commit concreto.
+Secrets del repo en GitHub: `VPS_HOST`, `VPS_USER`, `VPS_DEPLOY_KEY` y `VPS_KNOWN_HOSTS` (y opcionalmente la variable `VPS_DEPLOY_PATH`). La imagen la sube el `GITHUB_TOKEN` automático. Si el paquete de GHCR es público, el VPS la descarga sin credenciales; si es privado, añade también `VPS_GHCR_USERNAME` y `VPS_GHCR_TOKEN` (PAT classic con solo `read:packages`). GHCR crea el paquete como privado: tras el primer deploy, hazlo público en *Packages → el-contable-v2 → Package settings* y relanza el workflow. En el VPS, clona el repo por HTTPS (al ser público no necesita deploy key). Despliega desde *Actions → deploy → Run workflow*; el campo `git_sha` permite desplegar un commit concreto.
 
 Para cambiar la contraseña del admin: edita `secrets/contable_admin_password.txt` y `docker compose -f compose.prod.yml --env-file .env.prod --env-file .env.deploy up -d --force-recreate`.
