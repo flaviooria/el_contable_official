@@ -6,8 +6,6 @@ from typing import TypedDict
 
 import pandas as pd
 
-from app.categories.service import FIXED_CATEGORIES
-
 
 class MonthSummary(TypedDict):
     month: str
@@ -42,12 +40,15 @@ class SpendingForecast(TypedDict):
 
 
 def to_frame(rows: Sequence[sqlite3.Row]) -> pd.DataFrame:
-    frame = pd.DataFrame([dict(row) for row in rows], columns=["date", "concept", "amount_cents", "category"])
+    frame = pd.DataFrame(
+        [dict(row) for row in rows], columns=["date", "concept", "amount_cents", "category", "fixed_by"]
+    )
     frame["date"] = pd.to_datetime(frame["date"])
     frame["amount_cents"] = frame["amount_cents"].astype("int64")
     frame["month"] = frame["date"].dt.to_period("M")
     frame["expense_cents"] = (-frame["amount_cents"]).clip(lower=0)
     frame["income_cents"] = frame["amount_cents"].clip(lower=0)
+    frame["is_fixed"] = frame["fixed_by"].notna()
     return frame
 
 
@@ -107,7 +108,7 @@ def spending_forecast(frame: pd.DataFrame) -> SpendingForecast | None:
     month = reference.to_period("M")
     day, days_in_month = int(reference.day), int(reference.days_in_month)
     current = frame[frame["month"] == month]
-    is_fixed = current["category"].isin(FIXED_CATEGORIES)
+    is_fixed = current["is_fixed"]
     fixed = int(current.loc[is_fixed, "expense_cents"].sum())
     variable = int(current.loc[~is_fixed, "expense_cents"].sum())
     by_month = frame.groupby("month")["expense_cents"].sum().sort_index()

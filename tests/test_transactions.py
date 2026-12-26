@@ -16,6 +16,7 @@ from app.transactions.service import (
     list_transactions,
     read_template,
     set_category,
+    set_fixed,
     set_notes,
 )
 from tests.conftest import TEMPLATE_PATH
@@ -228,3 +229,41 @@ def test_set_notes_only_for_owner(conn: sqlite3.Connection) -> None:
     notes = {row["id"]: row["notes"] for row in list_transactions(conn, owner_id, TransactionFilters())}
     assert notes[first["id"]] == "regalo de Ana"
     assert notes[second["id"]] == ""  # only that movement
+
+
+def test_fixed_by_hand_and_by_monthly_repetition(conn: sqlite3.Connection) -> None:
+    user_id, account_id = _user_with_account(conn, "fixed@example.com")
+    rows = []
+    for month in ("09", "10", "11"):
+        rows += [
+            (f"2026-{month}-03", "Alquiler piso", 0, -650),  # same concept, once a month
+            (f"2026-{month}-05", f"Transf. gimnasio {month}", 0, -39.9),  # concept changes, amount does not
+            (f"2026-{month}-10", "Mercadona", 0, -40 - int(month)),  # weekly: not monthly
+            (f"2026-{month}-17", "Mercadona", 0, -41 - int(month)),
+            (f"2026-{month}-01", f"Bizum casero {month}", 0, -300),  # concept changes, amount does not
+            (f"2026-{month}-12", "Netflix", 0, -12.99),
+            (f"2026-{month}-20", f"Cafe {month}", 0, -1.5),  # small amount: not by amount alone
+            (f"2026-{month}-28", "Nomina", 0, 1500),  # income is never a fixed expense
+        ]
+    rows.append(("2026-11-25", "Cena sushi", 0, -39.9))  # same amount as the gym, but twice in November
+    frame = pd.DataFrame(rows, columns=["Fecha", "Concepto", "Movimiento", "Importe"])
+    frame["Movimiento"] = ""
+    frame["Disponible"] = 1000
+    frame["Fecha"] = pd.to_datetime(frame["Fecha"])
+    import_transactions(conn, user_id, account_id, read_template(_xlsx(frame))[0])
+
+    fixed_by = {
+        row["concept"]: row["fixed_by"] for row in list_transactions(conn, user_id, TransactionFilters())
+    }
+    assert fixed_by["Alquiler piso"] == "recurring"
+    assert fixed_by["Netflix"] == "recurring"
+    by_concept = {row["concept"]: row["id"] for row in list_transactions(conn, user_id, TransactionFilters())}
+    assert set_fixed(conn, user_id, by_concept["Mercadona"], True)  # by hand: only that movement
+    assert set_fixed(conn, user_id, by_concept["Netflix"], False)
+    assert not set_fixed(conn, user_id, by_concept["Nomina"], True)  # income has no fixed/variable
+    rows = list_transactions(conn, user_id, TransactionFilters())
+    assert sum(row["fixed_by"] == "manual" for row in rows) == 1
+    assert [row["fixed_by"] for row in rows if row["concept"] == "Netflix"].count(None) == 1
+    assert fixed_by["Bizum casero 10"] == "recurring"
+    for variable in ("Mercadona", "Cafe 09", "Nomina", "Cena sushi", "Transf. gimnasio 09"):
+        assert fixed_by[variable] is None, variable  # the sushi dinner breaks "once a month" for 39,90

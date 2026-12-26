@@ -44,8 +44,6 @@ _KEYWORD_PATTERNS = {
 }
 
 DEFAULT_CATEGORIES = [*KEYWORD_RULES, INCOME, OTHER]
-# Paid once a month: the forecast counts them as they are instead of extrapolating them per day.
-FIXED_CATEGORIES = frozenset({"Préstamos y recibos", "Suscripciones"})
 PROTECTED_CATEGORIES = frozenset({INCOME, OTHER})
 
 

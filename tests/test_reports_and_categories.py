@@ -31,7 +31,13 @@ def _rows() -> list[dict[str, object]]:
     rows: list[dict[str, object]] = [
         {"date": "2026-07-10", "concept": "Nómina", "amount_cents": 100000, "category": "Ingresos"},
         {"date": "2026-07-15", "concept": "Mercadona", "amount_cents": -30000, "category": "Supermercado"},
-        {"date": "2026-08-01", "concept": "Netflix", "amount_cents": -1500, "category": "Suscripciones"},
+        {
+            "date": "2026-08-01",
+            "concept": "Netflix",
+            "amount_cents": -1500,
+            "category": "Suscripciones",
+            "fixed_by": "manual",
+        },
         {"date": "2026-08-20", "concept": "Mercadona", "amount_cents": -18500, "category": "Supermercado"},
     ]
     rows += [

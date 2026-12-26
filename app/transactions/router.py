@@ -1,7 +1,7 @@
 import io
 import math
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
@@ -152,6 +152,22 @@ def set_notes(
         raise HTTPException(status_code=404)
     if _wants_json(request):
         return JSONResponse({"notes": saved})
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+@router.post("/{transaction_id}/fixed")
+def set_fixed(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    transaction_id: int,
+    kind: Annotated[Literal["fixed", "variable"], Form()],
+    return_query: Annotated[str, Form()] = "",
+) -> Response:
+    if not service.set_fixed(conn, user.id, transaction_id, kind == "fixed"):
+        raise HTTPException(status_code=404)
+    if _wants_json(request):
+        return JSONResponse({"kind": kind})
     return RedirectResponse(f"/transactions?{return_query}", status_code=303)
 
 

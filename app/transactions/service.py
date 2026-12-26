@@ -20,6 +20,26 @@ from app.transactions.parsing import date_warnings, parse_amount_cents, parse_da
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_NOTES_LENGTH = 500
+MIN_RECURRING_MONTHS = 3
+MIN_RECURRING_AMOUNT_CENTS = 1000  # same amount alone only counts from 10 EUR: small ones repeat by chance
+
+# Expenses repeated once a month in at least MIN_RECURRING_MONTHS months, over all the user's data:
+# same concept with amounts within 25 % (rent, bills), or exactly the same amount (a transfer whose concept
+# changes every month). Twice in one month means it is not a monthly payment (e.g. the supermarket).
+_RECURRING_IDS = f"""
+    SELECT r.id FROM transactions r WHERE r.user_id = ? AND r.amount_cents < 0 AND (
+      r.rule_key IN (
+        SELECT rule_key FROM (
+          SELECT rule_key, COUNT(*) AS n, MIN(-amount_cents) AS amount FROM transactions
+          WHERE user_id = ? AND amount_cents < 0 GROUP BY rule_key, substr(date, 1, 7))
+        GROUP BY rule_key
+        HAVING COUNT(*) >= {MIN_RECURRING_MONTHS} AND MAX(n) = 1 AND MAX(amount) * 4 <= MIN(amount) * 5)
+      OR r.amount_cents IN (
+        SELECT amount_cents FROM (
+          SELECT amount_cents, COUNT(*) AS n FROM transactions
+          WHERE user_id = ? AND amount_cents <= -{MIN_RECURRING_AMOUNT_CENTS}
+          GROUP BY amount_cents, substr(date, 1, 7))
+        GROUP BY amount_cents HAVING COUNT(*) >= {MIN_RECURRING_MONTHS} AND MAX(n) = 1))"""  # noqa: S608 (only int constants)
 TEMPLATE_COLUMNS = {
     "Fecha": "date",
     "Concepto": "concept",
@@ -161,10 +181,17 @@ def list_transactions(
     limit: int | None = None,
     offset: int = 0,
 ) -> list[sqlite3.Row]:
-    """Newest first. Without limit returns every match (reports and export need them all)."""
-    where, params = _where(user_id, filters)
+    """Newest first. Without limit returns every match (reports and export need them all).
+
+    fixed_by: why an expense counts as fixed ('manual' or 'recurring'), None when it is variable.
+    """
+    where, where_params = _where(user_id, filters)
+    params: list[object] = [user_id] * 3 + where_params
     sql = f"""SELECT t.id, t.date, t.concept, t.description, t.amount_cents, t.balance_cents,
-                     t.category, t.notes, a.name AS account_name
+                     t.category, t.notes, a.name AS account_name,
+                     CASE WHEN t.amount_cents >= 0 THEN NULL
+                          WHEN t.fixed_manual IS NOT NULL THEN CASE WHEN t.fixed_manual THEN 'manual' END
+                          WHEN t.id IN ({_RECURRING_IDS}) THEN 'recurring' END AS fixed_by
               FROM transactions t JOIN accounts a ON a.id = t.account_id
               {where}
               ORDER BY t.date DESC, t.id DESC"""  # noqa: S608 (where is built from fixed fragments)
@@ -220,6 +247,15 @@ def set_notes(conn: sqlite3.Connection, user_id: int, transaction_id: int, notes
         "UPDATE transactions SET notes = ? WHERE id = ? AND user_id = ?", (notes, transaction_id, user_id)
     )
     return notes if cursor.rowcount else None
+
+
+def set_fixed(conn: sqlite3.Connection, user_id: int, transaction_id: int, is_fixed: bool) -> bool:
+    """Marks one expense as fixed or variable by hand. False if it is not the user's or not an expense."""
+    cursor = conn.execute(
+        "UPDATE transactions SET fixed_manual = ? WHERE id = ? AND user_id = ? AND amount_cents < 0",
+        (int(is_fixed), transaction_id, user_id),
+    )
+    return cursor.rowcount > 0
 
 
 def apply_to_similar(

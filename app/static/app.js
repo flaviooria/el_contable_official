@@ -112,25 +112,31 @@ document.querySelectorAll("form[data-category-form]").forEach((form) => {
   });
 });
 
-// Notes: saved in the background when the field loses focus or on Enter; failures fall back to a full submit.
-document.querySelectorAll("form[data-notes-form]").forEach((form) => {
-  const input = form.querySelector("input[name=notes]");
-  input.addEventListener("change", () => form.requestSubmit());
-  input.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") return;
+// One-field forms (notes, fixed/variable): saved in the background on change (a text field: when it loses
+// focus or on Enter). The server answers with the saved value; failures fall back to a full submit.
+const AUTOSAVE_MESSAGES = {
+  notes: (value) => (value ? "Observaciones guardadas." : "Observaciones borradas."),
+  kind: (value) => (value === "fixed" ? "Marcado como gasto fijo." : "Marcado como gasto variable."),
+};
+document.querySelectorAll("form[data-autosave-form]").forEach((form) => {
+  const field = form.querySelector("input:not([type=hidden]), select");
+  field.addEventListener("change", () => form.requestSubmit());
+  field.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || field.tagName !== "INPUT") return;
     event.preventDefault(); // blur fires "change" once; Enter alone would also submit the form a second time
-    input.blur();
+    field.blur();
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
       const result = await postJson(form.action, new FormData(form));
-      input.value = result.notes;
-      input.classList.remove("is-invalid");
-      flash(input, "is-valid");
-      saveStatus.textContent = result.notes ? "Observaciones guardadas." : "Observaciones borradas.";
+      field.value = result[field.name];
+      field.classList.remove("is-invalid");
+      form.querySelector("[data-autosave-hint]")?.remove(); // now chosen by hand, no longer "detected"
+      flash(field, "is-valid");
+      saveStatus.textContent = AUTOSAVE_MESSAGES[field.name](field.value);
     } catch {
-      input.classList.add("is-invalid");
+      field.classList.add("is-invalid");
       form.submit();
     }
   });

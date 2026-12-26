@@ -72,7 +72,7 @@ def report_to_xlsx(
         summary.cell(summary.max_row, 1).font = Font(bold=True)
         _append(summary, ["Previsión a final de mes", forecast["projected"]], money)
         _append(summary, [f"Gastado hasta el día {forecast['day']}", forecast["spent"]], money)
-        _append(summary, ["Fijos (recibos y suscripciones)", forecast["fixed"]], money)
+        _append(summary, ["Fijos", forecast["fixed"]], money)
         _append(summary, ["Variables", forecast["variable"]], money)
         _append(summary, ["Variables al día", forecast["daily_variable"]], money)
         if forecast["previous_average"] is not None:

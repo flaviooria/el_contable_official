@@ -401,3 +401,19 @@ def test_notes_saved_shown_and_exported(login: LoginFactory, conn: sqlite3.Conne
         .status_code
         == 404
     )
+
+
+def test_mark_expense_fixed_from_web(login: LoginFactory, conn: sqlite3.Connection) -> None:
+    client = login("alice@example.com")
+    _import(client, _create_account(client, "Principal"))
+    expense_id = conn.execute("SELECT id FROM transactions WHERE amount_cents < 0 LIMIT 1").fetchone()[0]
+    response = client.post(
+        f"/transactions/{expense_id}/fixed", data={"kind": "fixed"}, headers={"Accept": "application/json"}
+    )
+    assert response.json() == {"kind": "fixed"}
+    assert (
+        conn.execute("SELECT fixed_manual FROM transactions WHERE id = ?", (expense_id,)).fetchone()[0] == 1
+    )
+    assert client.post(f"/transactions/{expense_id}/fixed", data={"kind": "otro"}).status_code == 422
+    bob = login("bob@example.com")
+    assert bob.post(f"/transactions/{expense_id}/fixed", data={"kind": "variable"}).status_code == 404

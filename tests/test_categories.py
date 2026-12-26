@@ -78,4 +78,10 @@ def test_migration_adds_category_manual(conn: sqlite3.Connection) -> None:
            INSERT INTO transactions VALUES (1, 1, 1, '2026-01-01', 'a', '', -1, 1, 'Otros', 'a|');"""
     )
     init_schema(conn)
-    assert tuple(conn.execute("SELECT category_manual, notes FROM transactions").fetchone()) == (0, "")
+    assert tuple(
+        conn.execute("SELECT category_manual, notes, fixed_manual FROM transactions").fetchone()
+    ) == (
+        0,
+        "",
+        None,
+    )

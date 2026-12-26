@@ -24,12 +24,13 @@
   Mostrando {{ p.first }}–{{ p.last }} de {{ p.total }} movimientos.
   Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
   (y se recordará en próximas importaciones). Gestiona tu lista en <a href="/categories">Categorías</a>.
+  En <em>Tipo</em> marca cada gasto como fijo o variable: los que se repiten una vez al mes salen como fijos hasta que lo cambies.
   Escribe una nota en <em>Observaciones</em> y se guarda al salir del campo o pulsar Intro.
 </p>
 <div class="table-responsive">
 <table class="table table-sm align-middle">
   <thead>
-    <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Importe</th><th class="text-end">Disponible</th><th>Categoría</th><th>Observaciones</th></tr>
+    <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Importe</th><th class="text-end">Disponible</th><th>Categoría</th><th>Tipo</th><th>Observaciones</th></tr>
   </thead>
   <tbody>
   {% for transaction in transactions %}
@@ -49,9 +50,25 @@
             {% endfor %}
           </select>
         </form>
+
       </td>
       <td>
-        <form method="post" action="/transactions/{{ transaction.id }}/notes" data-notes-form>
+        {% if transaction.amount_cents < 0 %}
+        <form method="post" action="/transactions/{{ transaction.id }}/fixed" data-autosave-form>
+          <input type="hidden" name="return_query" value="{{ return_query }}">
+          <label class="visually-hidden" for="kind-{{ transaction.id }}">Tipo de gasto de {{ transaction.concept }}</label>
+          <select class="form-select form-select-sm" id="kind-{{ transaction.id }}" name="kind">
+            <option value="variable" {{ "selected" if not transaction.fixed_by }}>Variable</option>
+            <option value="fixed" {{ "selected" if transaction.fixed_by }}>Fijo</option>
+          </select>
+          {% if transaction.fixed_by == "recurring" %}
+          <span class="small text-body-secondary" data-autosave-hint>Detectado: se repite cada mes</span>
+          {% endif %}
+        </form>
+        {% endif %}
+      </td>
+      <td>
+        <form method="post" action="/transactions/{{ transaction.id }}/notes" data-autosave-form>
           <input type="hidden" name="return_query" value="{{ return_query }}">
           <label class="visually-hidden" for="notes-{{ transaction.id }}">Observaciones de {{ transaction.concept }}</label>
           <input class="form-control form-control-sm" id="notes-{{ transaction.id }}" name="notes" type="text"
