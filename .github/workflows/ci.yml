@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  # deploy.yml reuses this workflow as its quality gate.
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to check'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Lint workflows (actionlint + shellcheck)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.13.10'
+          python-version: '3.14.7'
+
+      - name: Lint, types and tests
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy
+          uv run pytest

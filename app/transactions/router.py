@@ -1,0 +1,222 @@
+import io
+import math
+from datetime import date
+from typing import Annotated
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+
+from app.accounts.service import get_account, list_accounts
+from app.categories.service import user_categories
+from app.db import Db
+from app.security import CurrentUser, User
+from app.templating import templates
+from app.transactions import service
+from app.transactions.service import TransactionFilters
+
+router = APIRouter(prefix="/transactions")
+
+
+def _parse_date(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+def parse_filters(
+    date_from: str = "", date_to: str = "", account_id: str = "", q: str = ""
+) -> TransactionFilters:
+    """HTML forms send empty strings for blank fields, so parse leniently instead of returning 422."""
+    return TransactionFilters(
+        date_from=_parse_date(date_from),
+        date_to=_parse_date(date_to),
+        account_id=int(account_id) if account_id.isdigit() else None,
+        query=q.strip(),
+    )
+
+
+Filters = Annotated[TransactionFilters, Depends(parse_filters)]
+
+
+def page_window(page: int, pages: int, radius: int = 2) -> list[int | None]:
+    """Page numbers to show: first, last and current±radius; None marks a gap (…)."""
+    shown = sorted({1, pages, *range(max(1, page - radius), min(pages, page + radius) + 1)})
+    window: list[int | None] = []
+    for number in shown:
+        if window and number - (window[-1] or 0) > 1:
+            window.append(None)
+        window.append(number)
+    return window
+
+
+@router.get("", response_class=HTMLResponse)
+def transactions_page(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    filters: Filters,
+    imported: int | None = None,
+    duplicates: int | None = None,
+    page: str = "1",
+) -> Response:
+    total = service.count_transactions(conn, user.id, filters)
+    pages = max(1, math.ceil(total / service.PAGE_SIZE))
+    current = min(max(int(page) if page.isdigit() else 1, 1), pages)  # out of range -> nearest page
+    offset = (current - 1) * service.PAGE_SIZE
+    # Filters only: page links add their own page, and the import banner is shown once.
+    filters_query = urlencode(
+        [
+            (key, value)
+            for key, value in request.query_params.multi_items()
+            if key not in ("imported", "duplicates", "page")
+        ]
+    )
+    return templates.TemplateResponse(
+        request,
+        "transactions.html",
+        {
+            "user": user,
+            "filters": filters,
+            "accounts": list_accounts(conn, user.id),
+            "transactions": service.list_transactions(
+                conn, user.id, filters, limit=service.PAGE_SIZE, offset=offset
+            ),
+            "pagination": {
+                "page": current,
+                "pages": pages,
+                "total": total,
+                "first": offset + 1,
+                "last": offset + service.PAGE_SIZE if current < pages else total,
+                "window": page_window(current, pages),
+                "filters_query": filters_query,
+            },
+            "categories": user_categories(conn, user.id),
+            "imported": imported,
+            "duplicates": duplicates,
+            # After a full-page category save (no-JS fallback), come back to the same filters and page.
+            "return_query": "&".join(filter(None, [filters_query, f"page={current}"])),
+        },
+    )
+
+
+def _wants_json(request: Request) -> bool:
+    return "application/json" in request.headers.get("accept", "")
+
+
+@router.post("/{transaction_id}/category")
+def set_category(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    transaction_id: int,
+    category: Annotated[str, Form()],
+    return_query: Annotated[str, Form()] = "",
+) -> Response:
+    try:
+        change = service.set_category(conn, user.id, transaction_id, category)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if change is None:
+        raise HTTPException(status_code=404)
+    if _wants_json(request):
+        # Saved from app.js without reloading; it offers "apply to the other N" when similar_count > 0.
+        return JSONResponse(
+            {
+                "category": change.category,
+                "transaction_ids": [transaction_id],
+                "concept": change.concept,
+                "similar_count": change.similar_count,
+            }
+        )
+    # Fixed path prefix: return_query can only change filters, never redirect elsewhere.
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+@router.post("/{transaction_id}/apply-similar")
+def apply_to_similar(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    transaction_id: int,
+    return_query: Annotated[str, Form()] = "",
+) -> Response:
+    """Applies the movement's category to its whole concept and remembers it for future imports."""
+    result = service.apply_to_similar(conn, user.id, transaction_id)
+    if result is None:
+        raise HTTPException(status_code=404)
+    category, updated_ids = result
+    if _wants_json(request):
+        return JSONResponse({"category": category, "transaction_ids": updated_ids})
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+def _render_import(
+    request: Request,
+    conn: Db,
+    user: User,
+    error: str | None = None,
+    warnings: list[str] | None = None,
+    account_id: int | None = None,
+    date_range: tuple[date, date] | None = None,
+) -> Response:
+    return templates.TemplateResponse(
+        request,
+        "import.html",
+        {
+            "user": user,
+            "accounts": list_accounts(conn, user.id),
+            "error": error,
+            "warnings": warnings or [],
+            "selected_account_id": account_id,
+            "date_range": date_range,
+        },
+        status_code=400 if error else 200,
+    )
+
+
+@router.get("/template.xlsx")
+def download_template(user: CurrentUser) -> Response:
+    return Response(
+        service.build_blank_template(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="plantilla_movimientos.xlsx"'},
+    )
+
+
+@router.get("/import", response_class=HTMLResponse)
+def import_page(request: Request, conn: Db, user: CurrentUser) -> Response:
+    return _render_import(request, conn, user)
+
+
+@router.post("/import")
+async def import_file(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    account_id: Annotated[int, Form()],
+    file: UploadFile,
+    confirm: Annotated[bool, Form()] = False,
+) -> Response:
+    if get_account(conn, user.id, account_id) is None:
+        raise HTTPException(status_code=404)
+    content = await file.read(service.MAX_UPLOAD_BYTES + 1)
+    if len(content) > service.MAX_UPLOAD_BYTES:
+        return _render_import(request, conn, user, "El fichero supera los 5 MB.", account_id=account_id)
+    try:
+        frame, warnings = service.read_template(io.BytesIO(content))
+    except service.TemplateError as error:
+        return _render_import(request, conn, user, str(error), account_id=account_id)
+    first_date, last_date = min(frame["date"]), max(frame["date"])
+    if warnings and not confirm:  # nothing is imported until the user reviews the warnings
+        return _render_import(
+            request, conn, user, warnings=warnings, account_id=account_id, date_range=(first_date, last_date)
+        )
+    inserted, duplicates = service.import_transactions(conn, user.id, account_id, frame)
+    # Show exactly the imported period; the banner spells out how the dates were read.
+    return RedirectResponse(
+        f"/transactions?account_id={account_id}&date_from={first_date}&date_to={last_date}"
+        f"&imported={inserted}&duplicates={duplicates}",
+        status_code=303,
+    )

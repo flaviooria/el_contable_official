@@ -1,0 +1,44 @@
+[project]
+name = "el-contable"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "fastapi>=0.168.5",
+    "jinja2>=3.1.6",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.2",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "mypy>=2.5.0",
+    "pandas-stubs>=3.1.2.261202",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S", "N", "RUF"]
+ignore = ["RUF001", "RUF003"] # Spanish text uses ambiguous-looking unicode (º, ñ, ·)
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+packages = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["openpyxl.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

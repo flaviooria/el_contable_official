@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Usuarios · El Contable{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Usuarios</h1>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if email_status == "sent" %}
+<div class="alert alert-success" role="status">
+  Hemos enviado a <strong>{{ link_email }}</strong> un enlace para elegir su contraseña.
+  Caduca en 15 minutos: si no le da tiempo, pulsa «Enviar enlace» otra vez.
+</div>
+{% elif email_status == "failed" %}
+<div class="alert alert-danger" role="alert">
+  No se pudo enviar el correo a <strong>{{ link_email }}</strong>. Pásale tú el enlace de abajo.
+</div>
+{% elif email_status == "not_configured" %}
+<div class="alert alert-secondary small" role="status">
+  El envío de correos no está configurado (variables SMTP_*), así que el enlace se muestra aquí.
+</div>
+{% endif %}
+{% if link_url %}
+<div class="alert alert-warning" role="status">
+  Enlace de acceso de <strong>{{ link_email }}</strong> (caduca en 15 minutos y solo funciona una vez):<br>
+  <code class="user-select-all text-break">{{ link_url }}</code><br>
+  Envíaselo por un canal privado. No se volverá a mostrar.
+</div>
+{% endif %}
+
+<form method="post" action="/admin/users" class="row g-2 align-items-end mb-4">
+  <div class="col-12 col-md-6">
+    <label for="email" class="form-label">Email del nuevo usuario</label>
+    <input type="email" class="form-control" id="email" name="email" required>
+  </div>
+  <div class="col-auto form-check ms-2 mb-2">
+    <input class="form-check-input" type="checkbox" id="is_admin" name="is_admin" value="true">
+    <label class="form-check-label" for="is_admin">Administrador</label>
+  </div>
+  <div class="col-auto"><button type="submit" class="btn btn-primary">Crear usuario</button></div>
+</form>
+
+<div class="table-responsive">
+<table class="table align-middle">
+  <thead><tr><th>Email</th><th>Rol</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead>
+  <tbody>
+  {% for row in users %}
+    <tr>
+      <td>{{ row.email }}</td>
+      <td>{{ "Admin" if row.is_admin else "Usuario" }}{% if row.email == env_admin_email %} <span class="badge text-bg-info">Variables de entorno</span>{% endif %}</td>
+      <td>
+        {% if not row.is_active %}<span class="badge text-bg-secondary">Desactivado</span>
+        {% elif row.is_pending %}<span class="badge text-bg-warning">Pendiente de elegir contraseña</span>
+        {% else %}<span class="badge text-bg-success">Activo</span>{% endif %}
+      </td>
+      <td class="text-end">
+        {% if row.email == env_admin_email %}
+        <span class="small text-body-secondary">Se gestiona con CONTABLE_ADMIN_*</span>
+        {% else %}
+        <form method="post" action="/admin/users/{{ row.id }}/send-link" class="d-inline">
+          <button type="submit" class="btn btn-outline-secondary btn-sm">{{ "Reenviar invitación" if row.is_pending else "Enviar enlace de contraseña" }}</button>
+        </form>
+        {% if row.id != user.id %}
+        <form method="post" action="/admin/users/{{ row.id }}/active" class="d-inline">
+          <input type="hidden" name="is_active" value="{{ 'false' if row.is_active else 'true' }}">
+          <button type="submit" class="btn btn-outline-{{ 'danger' if row.is_active else 'success' }} btn-sm">
+            {{ "Desactivar" if row.is_active else "Activar" }}
+          </button>
+        </form>
+        <form method="post" action="/admin/users/{{ row.id }}/delete" class="d-inline"
+              data-confirm="¿Eliminar a {{ row.email }} con todas sus cuentas y movimientos? No se puede deshacer.">
+          <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+# Production on the VPS. Run by .github/workflows/deploy.yml:
+#   docker compose -f compose.prod.yml --env-file .env.prod --env-file .env.deploy up -d
+# Secrets are files in ./secrets/ on the VPS (never in git); see README "Despliegue".
+services:
+  app:
+    image: ghcr.io/${GHCR_OWNER:-flaviooria}/el-contable-v2:${IMAGE_TAG:-latest}
+    container_name: el_contable_v2
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8000"
+    environment:
+      CONTABLE_ENV: production
+      APP_BASE_URL: https://contable.${DOMAIN:?set DOMAIN in .env.prod}
+      CONTABLE_ADMIN_EMAIL: ${CONTABLE_ADMIN_EMAIL:?set CONTABLE_ADMIN_EMAIL in .env.prod}
+      CONTABLE_ADMIN_PASSWORD_FILE: /run/secrets/contable_admin_password
+      CONTABLE_SECRET_KEY_FILE: /run/secrets/contable_secret_key
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets:
+      - contable_admin_password
+      - contable_secret_key
+      - smtp_password
+    volumes:
+      - contable-data:/data
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.el-contable-v2.rule=Host(`contable.${DOMAIN}`)
+      - traefik.http.routers.el-contable-v2.entrypoints=websecure
+      - traefik.http.routers.el-contable-v2.tls=true
+      - traefik.http.routers.el-contable-v2.tls.certresolver=cf
+      - traefik.http.services.el-contable-v2.loadbalancer.server.port=8000
+
+secrets:
+  contable_admin_password:
+    file: ./secrets/contable_admin_password.txt
+  contable_secret_key:
+    file: ./secrets/contable_secret_key.txt
+  smtp_password:
+    file: ./secrets/smtp_password.txt
+
+volumes:
+  contable-data:
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Importar · El Contable{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Importar movimientos</h1>
+<div class="card mb-4 col-12 col-md-8">
+  <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+    <div>
+      <strong>¿No tienes la plantilla?</strong><br>
+      <span class="small text-body-secondary">Descárgala, copia en ella los movimientos de tu banco y súbela aquí.
+        Incluye una hoja con instrucciones.</span>
+    </div>
+    <a class="btn btn-outline-primary" href="/transactions/template.xlsx" download>⬇ Descargar plantilla</a>
+  </div>
+</div>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+{% if warnings %}
+<div class="alert alert-warning" role="alert">
+  <p class="mb-2"><strong>No se ha importado nada.</strong> Revisa estos avisos antes de continuar:</p>
+  <ul class="mb-2">{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+  {% if date_range %}
+  <p class="mb-2">Hemos leído las fechas como <strong>día/mes/año</strong>: del <strong>{{ date_range[0] | long_date }}</strong>
+    al <strong>{{ date_range[1] | long_date }}</strong>.</p>
+  {% endif %}
+  <p class="mb-0 small">Si el fichero es correcto, vuelve a seleccionarlo y marca «Importar igualmente».</p>
+</div>
+{% endif %}
+{% if accounts %}
+<form method="post" action="/transactions/import" enctype="multipart/form-data" class="col-12 col-md-6">
+  <div class="mb-3">
+    <label for="account_id" class="form-label">Cuenta</label>
+    <select class="form-select" id="account_id" name="account_id" required>
+      {% for account in accounts %}<option value="{{ account.id }}" {{ "selected" if account.id == selected_account_id }}>{{ account.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label for="file" class="form-label">Fichero plantilla_movimientos (.xlsx)</label>
+    <input class="form-control" type="file" id="file" name="file" required
+           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="file_help">
+    <div id="file_help" class="form-text">Columnas: Fecha (dd/mm/aaaa), Concepto, Movimiento, Importe, Disponible. Los movimientos repetidos se omiten.</div>
+  </div>
+  {% if warnings %}
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" id="confirm" name="confirm" value="true">
+    <label class="form-check-label" for="confirm">He revisado los avisos: importar igualmente</label>
+  </div>
+  {% endif %}
+  <button type="submit" class="btn btn-primary">Importar</button>
+</form>
+{% else %}
+<p>Primero <a href="/accounts">crea una cuenta</a> a la que asignar los movimientos.</p>
+{% endif %}
+{% endblock %}

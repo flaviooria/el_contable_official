@@ -1,0 +1,24 @@
+# Never in the image: secrets, local data, dev tooling.
+.env
+.env.*
+secrets/
+data/
+*.db
+*.db-*
+
+.git/
+.github/
+.venv/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+tests/
+assets/
+scripts/
+mise.toml
+mise.local.toml
+README.md
+
+# Local-only admin bootstrap: production uses CONTABLE_ADMIN_* (see README).
+app/admin/create_admin.py

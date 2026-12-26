@@ -1,0 +1,48 @@
+# Local test of the production image: same Dockerfile, Docker secrets and restrictions.
+#   python3 scripts/generate_secrets.py   (once)
+#   docker compose up --build             -> http://localhost:8090 (8000 stays free for `mise run dev`)
+# Day-to-day development stays with `mise run dev`.
+services:
+  app:
+    build: .
+    image: el-contable-v2:local
+    container_name: el_contable_v2_local
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${CONTABLE_LOCAL_PORT:-8090}:8000" # only this machine
+    extra_hosts:
+      - host.docker.internal:host-gateway # reach Mailpit published on the host
+    environment:
+      CONTABLE_ENV: production # behaves exactly like the VPS (log links always redacted)
+      APP_BASE_URL: http://localhost:${CONTABLE_LOCAL_PORT:-8090}
+      CONTABLE_ADMIN_EMAIL: ${CONTABLE_ADMIN_EMAIL:-admin@example.com}
+      CONTABLE_ADMIN_PASSWORD_FILE: /run/secrets/contable_admin_password
+      CONTABLE_SECRET_KEY_FILE: /run/secrets/contable_secret_key
+      SMTP_HOST: host.docker.internal
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: none
+      SMTP_FROM: El Contable <no-reply@example.com>
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+    secrets:
+      - contable_admin_password
+      - contable_secret_key
+      - smtp_password
+    volumes:
+      - contable-local-data:/data
+
+secrets:
+  contable_admin_password:
+    file: ./secrets/contable_admin_password.txt
+  contable_secret_key:
+    file: ./secrets/contable_secret_key.txt
+  smtp_password:
+    file: ./secrets/smtp_password.txt
+
+volumes:
+  contable-local-data:

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Movimientos · El Contable{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ static_url('vendor/tom-select.bootstrap5.min.css') }}">
+<link rel="stylesheet" href="{{ static_url('app.css') }}">
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Movimientos</h1>
+{% if imported is not none %}
+<div class="alert alert-success" role="status">
+  Importados {{ imported }} movimientos nuevos{% if duplicates %} ({{ duplicates }} ya existían y se han omitido){% endif %}.
+  {% if filters.date_from and filters.date_to %}
+  <br>Fechas leídas como <strong>día/mes/año</strong>: del <strong>{{ filters.date_from | long_date }}</strong>
+  al <strong>{{ filters.date_to | long_date }}</strong>. Se muestra ese periodo.
+  {% endif %}
+</div>
+{% endif %}
+{% with action="/transactions" %}{% include "filters.html" %}{% endwith %}
+
+<div id="save-status" class="visually-hidden" role="status" aria-live="polite"></div>
+{% if transactions %}
+{% set p = pagination %}
+<p class="text-body-secondary small">
+  Mostrando {{ p.first }}–{{ p.last }} de {{ p.total }} movimientos.
+  Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
+  (y se recordará en próximas importaciones). Gestiona tu lista en <a href="/categories">Categorías</a>.
+</p>
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+  <thead>
+    <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Importe</th><th class="text-end">Disponible</th><th>Categoría</th></tr>
+  </thead>
+  <tbody>
+  {% for transaction in transactions %}
+    <tr>
+      <td class="text-nowrap">{{ transaction.date | short_date }}</td>
+      <td>{{ transaction.account_name }}</td>
+      <td>{{ transaction.concept }}<br><span class="small text-body-secondary">{{ transaction.description }}</span></td>
+      <td class="text-end text-nowrap {{ 'text-success' if transaction.amount_cents > 0 else 'text-danger' }}">{{ (transaction.amount_cents / 100) | eur }}</td>
+      <td class="text-end text-nowrap">{{ (transaction.balance_cents / 100) | eur }}</td>
+      <td>
+        <form method="post" action="/transactions/{{ transaction.id }}/category" data-category-form data-transaction-id="{{ transaction.id }}">
+          <input type="hidden" name="return_query" value="{{ return_query }}">
+          <label class="visually-hidden" for="category-{{ transaction.id }}">Categoría de {{ transaction.concept }}</label>
+          <select class="form-select form-select-sm" id="category-{{ transaction.id }}" name="category" required data-category-select>
+            {% for category in categories %}
+            <option value="{{ category }}" {{ "selected" if category == transaction.category }}>{{ category }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if p.pages > 1 %}
+{% macro page_href(number) %}/transactions?{{ p.filters_query ~ '&' if p.filters_query }}page={{ number }}{% endmacro %}
+<nav aria-label="Páginas de movimientos">
+  <ul class="pagination pagination-sm flex-wrap justify-content-center mt-3">
+    <li class="page-item {{ 'disabled' if p.page == 1 }}">
+      <a class="page-link" href="{{ page_href(p.page - 1) }}" aria-label="Página anterior">« Anterior</a>
+    </li>
+    {% for number in p.window %}
+      {% if number is none %}
+      <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% elif number == p.page %}
+      <li class="page-item active" aria-current="page"><span class="page-link">{{ number }}</span></li>
+      {% else %}
+      <li class="page-item"><a class="page-link" href="{{ page_href(number) }}">{{ number }}</a></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {{ 'disabled' if p.page == p.pages }}">
+      <a class="page-link" href="{{ page_href(p.page + 1) }}" aria-label="Página siguiente">Siguiente »</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{% else %}
+<p class="text-body-secondary">No hay movimientos. <a href="/transactions/import">Importa una plantilla</a>.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('vendor/tom-select.complete.min.js') }}"></script>{% endblock %}

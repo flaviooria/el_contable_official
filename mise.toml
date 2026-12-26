@@ -1,0 +1,57 @@
+[tools]
+python = "3.14.7"
+uv = "0.13.10"
+
+[env]
+# Make uv use the mise-pinned Python on PATH instead of downloading its own.
+UV_PYTHON_PREFERENCE = "only-system"
+# Local secrets (see .env.example). Ignored if the file does not exist.
+_.file = { path = ".env", redact = true }
+
+[tasks.install]
+description = "Instala dependencias (incluidas las de desarrollo)"
+run = "uv sync --frozen"
+
+[tasks.dev]
+description = "Arranca la app en local con recarga automática"
+depends = ["install"]
+# Without CONTABLE_SECRET_KEY a throwaway key is generated: sessions are lost on every restart.
+run = '''
+export CONTABLE_SECRET_KEY="${CONTABLE_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_urlsafe(48))')}"
+uv run uvicorn app.main:app --reload
+'''
+
+[tasks.create-admin]
+description = "Crea el primer admin: mise run create-admin tu@email.com"
+usage = 'arg "<email>"'
+run = 'uv run python -m app.admin.create_admin "$usage_email"'
+
+[tasks.format]
+description = "Formatea y corrige lo que ruff sabe arreglar"
+run = ["uv run ruff format .", "uv run ruff check --fix ."]
+
+[tasks.lint]
+description = "Comprueba lint y formato sin modificar"
+run = ["uv run ruff check .", "uv run ruff format --check ."]
+
+[tasks.typecheck]
+description = "Comprobación de tipos estricta"
+run = "uv run mypy"
+
+[tasks.test]
+description = "Ejecuta los tests"
+run = "uv run pytest"
+
+[tasks.check]
+description = "Todo lo que debe pasar antes de un commit"
+depends = ["lint", "typecheck", "test"]
+
+[tasks.secrets]
+description = "Genera los Docker secrets en ./secrets (para compose.yml y el VPS)"
+# Interactive (asks passwords): connect straight to the terminal instead of mise's line-buffered output.
+raw = true
+run = "python3 scripts/generate_secrets.py"
+
+[tasks.docker-up]
+description = "Prueba local de la imagen de producción (compose.yml) en http://localhost:8090"
+run = "docker compose up --build"

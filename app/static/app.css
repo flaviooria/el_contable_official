@@ -1,0 +1,17 @@
+/* Tom Select's Bootstrap theme hardcodes dark text (#343a40): follow the light/dark theme instead. */
+.ts-control,
+.ts-control input,
+.ts-dropdown,
+.ts-dropdown .option,
+.ts-dropdown .create,
+.ts-dropdown .no-results {
+  color: var(--bs-body-color);
+}
+.ts-dropdown .active {
+  background-color: var(--bs-tertiary-bg);
+  color: var(--bs-emphasis-color);
+}
+/* While typing a new category, hide the current one so the field shows only what is being typed. */
+.ts-wrapper.is-typing .ts-control > .item {
+  display: none;
+}

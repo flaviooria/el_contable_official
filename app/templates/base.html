@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script src="{{ static_url('theme.js') }}"></script>
+  <title>{% block title %}El Contable{% endblock %}</title>
+  <link rel="stylesheet" href="{{ static_url('vendor/bootstrap.min.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% if user %}
+  <nav class="navbar navbar-expand bg-body-tertiary mb-4">
+    <div class="container flex-wrap">
+      <a class="navbar-brand" href="/">El Contable</a>
+      <ul class="navbar-nav me-auto flex-wrap">
+        <li class="nav-item"><a class="nav-link" href="/">Resumen</a></li>
+        <li class="nav-item"><a class="nav-link" href="/transactions">Movimientos</a></li>
+        <li class="nav-item"><a class="nav-link" href="/transactions/import">Importar</a></li>
+        <li class="nav-item"><a class="nav-link" href="/accounts">Cuentas</a></li>
+        <li class="nav-item"><a class="nav-link" href="/categories">Categorías</a></li>
+        {% if user.is_admin %}<li class="nav-item"><a class="nav-link" href="/admin/users">Usuarios</a></li>{% endif %}
+      </ul>
+      <label class="visually-hidden" for="theme-select">Tema</label>
+      <select class="form-select form-select-sm w-auto me-3" id="theme-select" data-theme-select>
+        <option value="auto">🖥 Sistema</option>
+        <option value="light">☀️ Claro</option>
+        <option value="dark">🌙 Oscuro</option>
+      </select>
+      <span class="navbar-text me-3 small">{{ user.email }}</span>
+      <a class="btn btn-link btn-sm me-2" href="/change-password">Contraseña</a>
+      <form method="post" action="/logout"><button type="submit" class="btn btn-outline-secondary btn-sm">Salir</button></form>
+    </div>
+  </nav>
+  {% endif %}
+  <main class="container pb-5">
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+  <script src="{{ static_url('app.js') }}"></script>
+</body>
+</html>

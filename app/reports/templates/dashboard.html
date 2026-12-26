@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Resumen · El Contable{% endblock %}
+
+{# Accessible "tooltip": native <details>, works with keyboard and on touch screens, no JS needed. #}
+{% macro info(title) %}
+<details class="small mt-2">
+  <summary class="text-primary">ⓘ {{ title }}</summary>
+  <div class="mt-2 p-2 rounded bg-body-tertiary text-body">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Resumen</h1>
+  {% if months %}
+  <a class="btn btn-outline-success btn-sm" href="/report.xlsx{{ '?' ~ request.url.query if request.url.query }}" download>
+    ⬇ Exportar informe (Excel)
+  </a>
+  {% endif %}
+</div>
+{% with action="/" %}{% include "filters.html" %}{% endwith %}
+
+{% if not months %}
+<p class="text-body-secondary">No hay movimientos para estos filtros. <a href="/transactions/import">Importa una plantilla</a>.</p>
+{% else %}
+
+{# 1. Key figures #}
+<section class="mb-4" aria-labelledby="totals-title">
+  <h2 id="totals-title" class="h5 mb-3">De un vistazo</h2>
+  <div class="row g-3">
+    <div class="col-12 col-md-4"><div class="card h-100 border-success-subtle"><div class="card-body">
+      <div class="text-body-secondary small">Ingresos</div>
+      <div class="fs-3 text-success">{{ totals.income | eur }}</div>
+      <div class="small text-body-secondary">Todo el dinero que ha entrado en el periodo.</div>
+    </div></div></div>
+    <div class="col-12 col-md-4"><div class="card h-100 border-danger-subtle"><div class="card-body">
+      <div class="text-body-secondary small">Gastos</div>
+      <div class="fs-3 text-danger">{{ totals.expenses | eur }}</div>
+      <div class="small text-body-secondary">Todo el dinero que ha salido en el periodo.</div>
+    </div></div></div>
+    <div class="col-12 col-md-4"><div class="card h-100"><div class="card-body">
+      {% set net = totals.net %}
+      <div class="text-body-secondary small">Balance</div>
+      <div class="fs-3 {{ 'text-success' if net >= 0 else 'text-danger' }}">{{ net | eur }}</div>
+      <div class="small text-body-secondary">{{ "Has ahorrado" if net >= 0 else "Has gastado más de lo que ha entrado" }}: ingresos − gastos.</div>
+    </div></div></div>
+  </div>
+</section>
+
+{# 2. Forecast #}
+{% if forecast %}
+<section class="card mb-4" aria-labelledby="forecast-title">
+  <div class="card-header"><h2 id="forecast-title" class="h5 mb-0">Proyección de gasto · {{ forecast.month | long_month }}</h2></div>
+  <div class="card-body">
+    <p class="mb-2">
+      Previsión para final de mes: <strong class="fs-4">{{ forecast.projected | eur }}</strong>
+      <span class="text-body-secondary">(llevas {{ forecast.spent | eur }} a día {{ forecast.day }})</span>
+    </p>
+    <div class="row g-2 mb-3 small">
+      <div class="col-12 col-md-6"><div class="p-2 rounded bg-body-tertiary h-100">
+        <strong>Fijos: {{ forecast.fixed | eur }}</strong><br>
+        Recibos y suscripciones. Se pagan una vez al mes, así que se suman tal cual.
+      </div></div>
+      <div class="col-12 col-md-6"><div class="p-2 rounded bg-body-tertiary h-100">
+        <strong>Variables: {{ forecast.variable | eur }}</strong> (≈ {{ forecast.daily_variable | eur }} al día)<br>
+        El resto del gasto. A este ritmo serán {{ (forecast.projected - forecast.fixed) | eur }} al acabar el mes.
+      </div></div>
+    </div>
+    {% if forecast.previous_average is not none %}
+      {% set difference = forecast.projected - forecast.previous_average %}
+      <p class="mb-0">
+        En los meses anteriores gastaste de media <strong>{{ forecast.previous_average | eur }}</strong>:
+        {% if difference > 0 %}<span class="text-danger">vas {{ difference | eur }} por encima ▲</span>
+        {% else %}<span class="text-success">vas {{ (-difference) | eur }} por debajo ▼</span>{% endif %}
+      </p>
+    {% else %}
+      <p class="mb-0 text-body-secondary small">Aún no hay meses anteriores con los que comparar.</p>
+    {% endif %}
+    {% call info("¿Cómo se calcula?") %}
+      Previsión = <strong>fijos</strong> + <strong>variables ÷ {{ forecast.day }} días × {{ forecast.days_in_month }} días</strong>.
+      Se usa el último mes con movimientos ({{ forecast.month | long_month }}) hasta el día del último movimiento importado.
+      Los fijos son las categorías «Préstamos y recibos» y «Suscripciones»: si un pago fijo cae en otra categoría
+      (p. ej. el alquiler), cámbialo en Movimientos y la previsión se corregirá. La media compara con hasta 3 meses anteriores.
+    {% endcall %}
+  </div>
+</section>
+{% endif %}
+
+{# 3. Charts #}
+<div class="row g-4 mb-4">
+  <section class="col-12 col-lg-7" aria-labelledby="chart-months-title">
+    <div class="card h-100">
+      <div class="card-header"><h2 id="chart-months-title" class="h5 mb-0">Ingresos vs gastos por mes</h2></div>
+      <div class="card-body"><canvas id="income-expenses-chart" aria-label="Gráfico de barras de ingresos y gastos por mes" role="img"></canvas></div>
+    </div>
+  </section>
+  <section class="col-12 col-lg-5" aria-labelledby="chart-categories-title">
+    <div class="card h-100">
+      <div class="card-header"><h2 id="chart-categories-title" class="h5 mb-0">¿En qué se va el dinero?</h2></div>
+      <div class="card-body"><canvas id="categories-chart" aria-label="Gráfico circular del gasto por categoría" role="img"></canvas></div>
+    </div>
+  </section>
+</div>
+
+{# 4. Ant expenses #}
+<section class="card mb-4 border-warning-subtle" aria-labelledby="ant-title">
+  <div class="card-header"><h2 id="ant-title" class="h5 mb-0">🐜 Gastos hormiga</h2></div>
+  <div class="card-body">
+    <p class="mb-1">Pequeños gastos que se repiten. Uno a uno parecen poca cosa, pero juntos suman.</p>
+    {% call info("¿Qué cuenta como gasto hormiga?") %}
+      Un gasto entra aquí si cumple las dos condiciones:
+      <ol class="mb-1">
+        <li>Cada pago es de <strong>{{ ant_max | eur }} o menos</strong> (puedes cambiar el límite abajo).</li>
+        <li>Se repite con el <strong>mismo concepto al menos 3 veces</strong> en el periodo filtrado.</li>
+      </ol>
+      Ejemplo: tres cafés de 1,50 € en la misma cafetería son un gasto hormiga de 4,50 €; una compra única de 8 € no lo es.
+      «Media al mes» reparte el total entre los meses del periodo, y «Al año» la multiplica por 12.
+    {% endcall %}
+
+    <form method="get" action="/" class="row g-2 align-items-end my-3">
+      {% for key in ["date_from", "date_to", "account_id", "q"] %}
+        {% if request.query_params.get(key) %}<input type="hidden" name="{{ key }}" value="{{ request.query_params.get(key) }}">{% endif %}
+      {% endfor %}
+      <div class="col-auto">
+        <label for="ant_max" class="form-label small mb-1">Considerar hormiga los pagos de hasta</label>
+        <div class="input-group input-group-sm">
+          <input type="number" class="form-control" id="ant_max" name="ant_max" value="{{ ant_max }}" min="0.01" max="1000" step="0.01">
+          <span class="input-group-text">€</span>
+        </div>
+      </div>
+      <div class="col-auto"><button type="submit" class="btn btn-outline-primary btn-sm">Aplicar</button></div>
+    </form>
+
+    {% if ant_expenses %}
+    <div class="row g-3 mb-3">
+      <div class="col-4"><div class="text-body-secondary small">Total en el periodo</div><div class="fs-5">{{ ant_summary.total | eur }}</div></div>
+      <div class="col-4"><div class="text-body-secondary small">Al año, a este ritmo</div><div class="fs-5 text-danger">{{ ant_summary.yearly | eur }}</div></div>
+      <div class="col-4"><div class="text-body-secondary small">De todos tus gastos</div><div class="fs-5">{{ ant_summary.percent | percent }}</div></div>
+    </div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Concepto</th><th class="text-end">Veces</th><th class="text-end">Total</th><th class="text-end">Media al mes</th><th class="text-end">Al año</th></tr></thead>
+      <tbody>
+      {% for item in ant_expenses %}
+        <tr><td>{{ item.concept }}</td><td class="text-end">{{ item.count }}</td><td class="text-end">{{ item.total | eur }}</td>
+            <td class="text-end">{{ item.monthly_average | eur }}</td><td class="text-end">{{ (item.monthly_average * 12) | eur }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="mb-0 text-body-secondary">No hay pagos de {{ ant_max | eur }} o menos que se repitan 3 veces o más. Prueba a subir el límite.</p>
+    {% endif %}
+  </div>
+</section>
+
+{# 5. Detail tables #}
+<div class="row g-4">
+  <section class="col-12 col-lg-6" aria-labelledby="months-title">
+    <div class="card h-100">
+      <div class="card-header"><h2 id="months-title" class="h5 mb-0">Mes a mes</h2></div>
+      <div class="card-body"><div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Mes</th><th class="text-end">Ingresos</th><th class="text-end">Gastos</th><th class="text-end">Balance</th></tr></thead>
+        <tbody>
+        {% for month in months %}
+          <tr><td>{{ month.month | long_month }}</td><td class="text-end">{{ month.income | eur }}</td><td class="text-end">{{ month.expenses | eur }}</td>
+              <td class="text-end {{ 'text-success' if month.net >= 0 else 'text-danger' }}">{{ month.net | eur }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div></div>
+    </div>
+  </section>
+  <section class="col-12 col-lg-6" aria-labelledby="categories-title">
+    <div class="card h-100">
+      <div class="card-header"><h2 id="categories-title" class="h5 mb-0">Gasto por categoría</h2></div>
+      <div class="card-body">
+        <div class="table-responsive"><table class="table table-sm mb-0">
+          <thead><tr><th>Categoría</th><th class="text-end">Total</th><th class="text-end">% del gasto</th></tr></thead>
+          <tbody>
+          {% for share in categories %}
+            <tr><td>{{ share.category }}</td><td class="text-end">{{ share.total | eur }}</td><td class="text-end">{{ share.percent | percent }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+        {% call info("¿Una categoría está mal?") %}
+          Cámbiala en <a href="/transactions">Movimientos</a>. El cambio afecta solo a ese movimiento y, si quieres,
+          puedes aplicarlo a todos los del mismo concepto: la app lo recordará en próximas importaciones.
+        {% endcall %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<script type="application/json" id="chart-data">{{ chart_data | tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ static_url('vendor/chart.umd.min.js') }}"></script>{% endblock %}

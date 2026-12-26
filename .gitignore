@@ -1,0 +1,31 @@
+# Secretos (las plantillas .env.example y .env.prod.example sí se versionan)
+.env
+.env.*
+!.env.example
+!.env.prod.example
+secrets/
+
+# Base de datos local (datos bancarios)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python / herramientas
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Configuración local de mise
+mise.local.toml
+
+# Editores / SO
+.idea/
+.vscode/
+.DS_Store
