@@ -16,6 +16,7 @@ from app.transactions.service import (
     list_transactions,
     read_template,
     set_category,
+    set_notes,
 )
 from tests.conftest import TEMPLATE_PATH
 
@@ -212,3 +213,18 @@ def test_change_is_single_row_until_applied_and_manual_rows_are_kept(conn: sqlit
         taxis[2]: "Trabajo",
     }
     assert apply_to_similar(conn, user_id, 999_999) is None
+
+
+def test_set_notes_only_for_owner(conn: sqlite3.Connection) -> None:
+    owner_id, account_id = _user_with_account(conn, "owner@example.com")
+    intruder_id, _ = _user_with_account(conn, "intruder@example.com")
+    import_transactions(conn, owner_id, account_id, read_template(TEMPLATE_PATH.open("rb"))[0])
+    first, second = list_transactions(conn, owner_id, TransactionFilters())[:2]
+    assert first["notes"] == ""
+    assert set_notes(conn, owner_id, first["id"], "  regalo de Ana  ") == "regalo de Ana"
+    assert set_notes(conn, intruder_id, first["id"], "hack") is None
+    with pytest.raises(ValueError, match="500"):
+        set_notes(conn, owner_id, first["id"], "x" * 501)
+    notes = {row["id"]: row["notes"] for row in list_transactions(conn, owner_id, TransactionFilters())}
+    assert notes[first["id"]] == "regalo de Ana"
+    assert notes[second["id"]] == ""  # only that movement

@@ -121,8 +121,8 @@ def report_to_xlsx(
     detail = workbook.create_sheet("Movimientos")
     _header(
         detail,
-        ["Fecha", "Cuenta", "Concepto", "Movimiento", "Importe", "Disponible", "Categoría"],
-        [12, 16, 36, 30, 12, 12, 20],
+        ["Fecha", "Cuenta", "Concepto", "Movimiento", "Importe", "Disponible", "Categoría", "Observaciones"],
+        [12, 16, 36, 30, 12, 12, 20, 40],
     )
     for row in transactions:
         _append(
@@ -135,6 +135,7 @@ def report_to_xlsx(
                 row["amount_cents"] / 100,
                 row["balance_cents"] / 100,
                 row["category"],
+                row["notes"],
             ],
             {0: "DD/MM/YYYY", 4: EURO_FORMAT, 5: EURO_FORMAT},
         )

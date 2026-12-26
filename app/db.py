@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     category TEXT NOT NULL,
     category_manual INTEGER NOT NULL DEFAULT 0,  -- 1 = chosen by hand for this row: rules never overwrite it
     rule_key TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',  -- the user's own remark ("Observaciones")
     UNIQUE (account_id, date, concept, amount_cents, balance_cents)
 );
 CREATE INDEX IF NOT EXISTS transactions_user_date ON transactions (user_id, date);
@@ -88,6 +89,9 @@ def init_schema(conn: sqlite3.Connection) -> None:
     if transaction_columns and "category_manual" not in transaction_columns:
         with conn:
             conn.execute("ALTER TABLE transactions ADD COLUMN category_manual INTEGER NOT NULL DEFAULT 0")
+    if transaction_columns and "notes" not in transaction_columns:
+        with conn:
+            conn.execute("ALTER TABLE transactions ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
     conn.executescript(SCHEMA)
 
 

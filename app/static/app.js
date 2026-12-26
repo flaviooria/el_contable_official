@@ -112,6 +112,30 @@ document.querySelectorAll("form[data-category-form]").forEach((form) => {
   });
 });
 
+// Notes: saved in the background when the field loses focus or on Enter; failures fall back to a full submit.
+document.querySelectorAll("form[data-notes-form]").forEach((form) => {
+  const input = form.querySelector("input[name=notes]");
+  input.addEventListener("change", () => form.requestSubmit());
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault(); // blur fires "change" once; Enter alone would also submit the form a second time
+    input.blur();
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      const result = await postJson(form.action, new FormData(form));
+      input.value = result.notes;
+      input.classList.remove("is-invalid");
+      flash(input, "is-valid");
+      saveStatus.textContent = result.notes ? "Observaciones guardadas." : "Observaciones borradas.";
+    } catch {
+      input.classList.add("is-invalid");
+      form.submit();
+    }
+  });
+});
+
 const chartData = document.getElementById("chart-data");
 if (chartData && window.Chart) {
   const data = JSON.parse(chartData.textContent);

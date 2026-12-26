@@ -19,6 +19,7 @@ from app.categories.service import (
 from app.transactions.parsing import date_warnings, parse_amount_cents, parse_date, parse_month_first
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_NOTES_LENGTH = 500
 TEMPLATE_COLUMNS = {
     "Fecha": "date",
     "Concepto": "concept",
@@ -163,7 +164,7 @@ def list_transactions(
     """Newest first. Without limit returns every match (reports and export need them all)."""
     where, params = _where(user_id, filters)
     sql = f"""SELECT t.id, t.date, t.concept, t.description, t.amount_cents, t.balance_cents,
-                     t.category, a.name AS account_name
+                     t.category, t.notes, a.name AS account_name
               FROM transactions t JOIN accounts a ON a.id = t.account_id
               {where}
               ORDER BY t.date DESC, t.id DESC"""  # noqa: S608 (where is built from fixed fragments)
@@ -208,6 +209,17 @@ def set_category(
         (user_id, row["rule_key"], transaction_id, category),
     ).fetchone()[0]
     return CategoryChange(category, row["concept"], int(similar))
+
+
+def set_notes(conn: sqlite3.Connection, user_id: int, transaction_id: int, notes: str) -> str | None:
+    """Saves the movement's remark (empty clears it). None if it is not the user's."""
+    notes = notes.strip()
+    if len(notes) > MAX_NOTES_LENGTH:
+        raise ValueError(f"Las observaciones no pueden pasar de {MAX_NOTES_LENGTH} caracteres.")
+    cursor = conn.execute(
+        "UPDATE transactions SET notes = ? WHERE id = ? AND user_id = ?", (notes, transaction_id, user_id)
+    )
+    return notes if cursor.rowcount else None
 
 
 def apply_to_similar(

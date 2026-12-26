@@ -371,3 +371,33 @@ def test_category_is_a_select_with_the_current_value(login: LoginFactory) -> Non
     assert '<option value="Otros" selected>Otros</option>' in page
     assert '<option value="Supermercado" >Supermercado</option>' in page
     assert "tom-select.complete.min.js?v=" in page and "tom-select.bootstrap5.min.css?v=" in page
+
+
+def test_notes_saved_shown_and_exported(login: LoginFactory, conn: sqlite3.Connection) -> None:
+    client = login("alice@example.com")
+    _import(client, _create_account(client, "Principal"))
+    transaction_id = conn.execute("SELECT id FROM transactions ORDER BY id LIMIT 1").fetchone()[0]
+    response = client.post(
+        f"/transactions/{transaction_id}/notes",
+        data={"notes": " Cena <b>cumple</b> "},
+        headers={"Accept": "application/json"},
+    )
+    assert response.json() == {"notes": "Cena <b>cumple</b>"}
+    page = client.get("/transactions").text
+    assert "Cena &lt;b&gt;cumple&lt;/b&gt;" in page  # escaped, never rendered as HTML
+    redirect = client.post(
+        f"/transactions/{transaction_id}/notes",
+        data={"notes": "", "return_query": "q=x"},
+        follow_redirects=False,
+    )
+    assert redirect.headers["location"] == "/transactions?q=x"
+    client.post(f"/transactions/{transaction_id}/notes", data={"notes": "=1+1"})
+    sheet = load_workbook(io.BytesIO(client.get("/report.xlsx").content))["Movimientos"]
+    assert sheet.cell(1, 8).value == "Observaciones"
+    assert "=1+1" in [cell.value for cell in sheet["H"]]
+    assert (
+        login("bob@example.com")
+        .post(f"/transactions/{transaction_id}/notes", data={"notes": "x"})
+        .status_code
+        == 404
+    )

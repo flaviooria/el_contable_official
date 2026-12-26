@@ -93,6 +93,7 @@ def transactions_page(
                 "filters_query": filters_query,
             },
             "categories": user_categories(conn, user.id),
+            "notes_max_length": service.MAX_NOTES_LENGTH,
             "imported": imported,
             "duplicates": duplicates,
             # After a full-page category save (no-JS fallback), come back to the same filters and page.
@@ -131,6 +132,26 @@ def set_category(
             }
         )
     # Fixed path prefix: return_query can only change filters, never redirect elsewhere.
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+@router.post("/{transaction_id}/notes")
+def set_notes(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    transaction_id: int,
+    notes: Annotated[str, Form()] = "",
+    return_query: Annotated[str, Form()] = "",
+) -> Response:
+    try:
+        saved = service.set_notes(conn, user.id, transaction_id, notes)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    if saved is None:
+        raise HTTPException(status_code=404)
+    if _wants_json(request):
+        return JSONResponse({"notes": saved})
     return RedirectResponse(f"/transactions?{return_query}", status_code=303)
 
 

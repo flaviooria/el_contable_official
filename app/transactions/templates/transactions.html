@@ -24,11 +24,12 @@
   Mostrando {{ p.first }}–{{ p.last }} de {{ p.total }} movimientos.
   Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
   (y se recordará en próximas importaciones). Gestiona tu lista en <a href="/categories">Categorías</a>.
+  Escribe una nota en <em>Observaciones</em> y se guarda al salir del campo o pulsar Intro.
 </p>
 <div class="table-responsive">
 <table class="table table-sm align-middle">
   <thead>
-    <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Importe</th><th class="text-end">Disponible</th><th>Categoría</th></tr>
+    <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Importe</th><th class="text-end">Disponible</th><th>Categoría</th><th>Observaciones</th></tr>
   </thead>
   <tbody>
   {% for transaction in transactions %}
@@ -47,6 +48,14 @@
             <option value="{{ category }}" {{ "selected" if category == transaction.category }}>{{ category }}</option>
             {% endfor %}
           </select>
+        </form>
+      </td>
+      <td>
+        <form method="post" action="/transactions/{{ transaction.id }}/notes" data-notes-form>
+          <input type="hidden" name="return_query" value="{{ return_query }}">
+          <label class="visually-hidden" for="notes-{{ transaction.id }}">Observaciones de {{ transaction.concept }}</label>
+          <input class="form-control form-control-sm" id="notes-{{ transaction.id }}" name="notes" type="text"
+                 maxlength="{{ notes_max_length }}" value="{{ transaction.notes }}" placeholder="Añadir nota">
         </form>
       </td>
     </tr>
