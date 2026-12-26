@@ -88,7 +88,8 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
-          DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH || '/opt/apps/el_contable_v2' }}
+          # Default: the clone of this repo on the VPS is /opt/apps/<repo name>.
+          DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH || format('/opt/apps/{0}', github.event.repository.name) }}
         run: |
           # Values go as arguments to a quoted heredoc: nothing is interpolated into the script itself.
           ssh -o IdentitiesOnly=yes -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
