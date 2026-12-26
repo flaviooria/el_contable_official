@@ -34,9 +34,14 @@ def create_account(conn: sqlite3.Connection, user_id: int, name: str) -> None:
 
 
 def delete_account(conn: sqlite3.Connection, user_id: int, account_id: int) -> bool:
-    """Deletes the account and its transactions. False if it is not the user's."""
+    """Deletes the account with its transactions and pots. False if it is not the user's."""
     if get_account(conn, user_id, account_id) is None:
         return False
     conn.execute("DELETE FROM transactions WHERE account_id = ? AND user_id = ?", (account_id, user_id))
+    conn.execute(
+        "DELETE FROM pot_entries WHERE pot_id IN (SELECT id FROM pots WHERE account_id = ? AND user_id = ?)",
+        (account_id, user_id),
+    )
+    conn.execute("DELETE FROM pots WHERE account_id = ? AND user_id = ?", (account_id, user_id))
     conn.execute("DELETE FROM accounts WHERE id = ? AND user_id = ?", (account_id, user_id))
     return True

@@ -49,10 +49,11 @@ def test_periods_from_marked_payroll(login: LoginFactory, conn: sqlite3.Connecti
     assert client.post(f"/transactions/{payroll_id}/payroll", follow_redirects=False).status_code == 303
     assert payroll_key(conn, user_id) == "nomina|"
 
+    account_id = conn.execute("SELECT id FROM accounts WHERE user_id = ?", (user_id,)).fetchone()["id"]
     assert list_periods(conn, user_id) == [
-        Period(date(2026, 10, 28), date(2026, 11, 26), 150000, 10000),
-        Period(date(2026, 11, 27), date(2026, 12, 23), 150000, 20000),
-        Period(date(2026, 12, 24), None, 150000, 50000),
+        Period(date(2026, 10, 28), date(2026, 11, 26), 150000, 10000, account_id),
+        Period(date(2026, 11, 27), date(2026, 12, 23), 150000, 20000, account_id),
+        Period(date(2026, 12, 24), None, 150000, 50000, account_id),
     ]
     page = client.get("/transactions").text
     assert "Nómina</span>" in page

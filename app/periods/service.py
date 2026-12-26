@@ -16,6 +16,7 @@ class Period:
     end: date | None  # inclusive; None = still open (the current period)
     payroll_cents: int
     leftover_cents: int  # balance of the payroll's account just before it arrived: what was left over
+    account_id: int  # where the payroll arrived
 
 
 def set_payroll(conn: sqlite3.Connection, user_id: int, transaction_id: int) -> bool:
@@ -46,7 +47,7 @@ def payroll_key(conn: sqlite3.Connection, user_id: int) -> str | None:
 def list_periods(conn: sqlite3.Connection, user_id: int) -> list[Period]:
     """Oldest first. Empty until the user marks a payroll."""
     payrolls = conn.execute(
-        """SELECT t.date, t.amount_cents, t.balance_cents FROM transactions t
+        """SELECT t.date, t.amount_cents, t.balance_cents, t.account_id FROM transactions t
            JOIN payroll_rules p
              ON p.user_id = t.user_id AND substr(t.rule_key, 1, length(p.rule_key)) = p.rule_key
            WHERE t.user_id = ? AND t.amount_cents > 0 ORDER BY t.date, t.id""",
@@ -66,6 +67,7 @@ def list_periods(conn: sqlite3.Connection, user_id: int) -> list[Period]:
             else None,
             payroll_cents=row["amount_cents"],
             leftover_cents=row["balance_cents"] - row["amount_cents"],
+            account_id=row["account_id"],
         )
         for index, row in enumerate(starts)
     ]

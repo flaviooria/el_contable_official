@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Huchas · El Contable{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Mis huchas</h1>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+<p class="small text-body-secondary">
+  Una hucha es dinero que apartas <strong>dentro de una cuenta</strong>: en el banco no se mueve nada, pero sabes que
+  no está libre. Apartas o sacas tú el importe, y en <a href="/transactions">Movimientos</a> puedes pagar un gasto con
+  una hucha (columna <em>Tipo</em>): entonces la descuenta.
+</p>
+
+{% if not accounts %}
+<p class="text-body-secondary">Primero <a href="/accounts">crea una cuenta</a> e importa sus movimientos.</p>
+{% else %}
+<form method="post" action="/pots" class="row g-2 align-items-end mb-4">
+  <div class="col-12 col-md-4">
+    <label for="pot-account" class="form-label">Cuenta</label>
+    <select class="form-select" id="pot-account" name="account_id" required>
+      {% for account in accounts %}<option value="{{ account.id }}">{{ account.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-4">
+    <label for="pot-name" class="form-label">Nueva hucha</label>
+    <input type="text" class="form-control" id="pot-name" name="name" required maxlength="40" placeholder="p. ej. Ahorro, Compras">
+  </div>
+  <div class="col-auto"><button type="submit" class="btn btn-primary">Crear</button></div>
+</form>
+
+{% for account in money %}
+{% set account_pots = pots | selectattr("account_id", "equalto", account.account_id) | list %}
+<section class="card mb-4" aria-labelledby="account-{{ account.account_id }}">
+  <div class="card-header"><h2 id="account-{{ account.account_id }}" class="h5 mb-0">{{ account.name }}</h2></div>
+  <div class="card-body">
+    {% if account.balance_cents is none %}
+    <p class="text-body-secondary mb-0">Sin movimientos todavía: importa su extracto para ver el saldo.</p>
+    {% else %}
+    <div class="row g-2 mb-3">
+      <div class="col-12 col-md-4"><div class="p-2 rounded bg-body-tertiary h-100">
+        <div class="small text-body-secondary">Saldo en el banco</div>
+        <div class="fs-5">{{ (account.balance_cents / 100) | eur }}</div>
+      </div></div>
+      <div class="col-12 col-md-4"><div class="p-2 rounded bg-body-tertiary h-100">
+        <div class="small text-body-secondary">Apartado en huchas</div>
+        <div class="fs-5">{{ (account.in_pots_cents / 100) | eur }}</div>
+      </div></div>
+      <div class="col-12 col-md-4"><div class="p-2 rounded bg-body-tertiary h-100">
+        <div class="small text-body-secondary">Disponible libre</div>
+        <div class="fs-5 {{ 'text-danger' if account.free_cents < 0 }}">{{ (account.free_cents / 100) | eur }}</div>
+      </div></div>
+    </div>
+    {% endif %}
+
+    {% if leftover and leftover.account_id == account.account_id and account_pots %}
+    <div class="alert alert-info">
+      Antes de la nómina del {{ leftover.start | short_date }} te sobraron
+      <strong>{{ (leftover.leftover_cents / 100) | eur }}</strong>. Ya cuentan en el saldo; si quieres, apártalos:
+      {% for pot in account_pots %}
+      <form method="post" action="/pots/{{ pot.id }}/leftover" class="d-inline">
+        <input type="hidden" name="period_start" value="{{ leftover.start.isoformat() }}">
+        <button type="submit" class="btn btn-sm btn-outline-primary mt-1">A «{{ pot.name }}»</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if account_pots %}
+    <ul class="list-group">
+      {% for pot in account_pots %}
+      <li class="list-group-item">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+          <strong>{{ pot.name }}</strong>
+          <span class="d-flex gap-3 align-items-center">
+            <span class="fs-5 {{ 'text-danger' if pot.balance_cents < 0 }}">{{ (pot.balance_cents / 100) | eur }}</span>
+            <form method="post" action="/pots/{{ pot.id }}/delete"
+                  data-confirm="¿Borrar la hucha «{{ pot.name }}»? Sus gastos se quedan, pero ya no saldrán de ninguna hucha.">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+            </form>
+          </span>
+        </div>
+        <form method="post" action="/pots/{{ pot.id }}/entries" class="row g-2 align-items-end mt-1">
+          <div class="col-6 col-md-3">
+            <label class="form-label small" for="amount-{{ pot.id }}">Importe</label>
+            <input type="text" inputmode="decimal" class="form-control form-control-sm" id="amount-{{ pot.id }}" name="amount" required placeholder="500">
+          </div>
+          <div class="col-6 col-md-5">
+            <label class="form-label small" for="note-{{ pot.id }}">Nota (opcional)</label>
+            <input type="text" class="form-control form-control-sm" id="note-{{ pot.id }}" name="note" maxlength="200">
+          </div>
+          <div class="col-auto">
+            <button type="submit" name="direction" value="in" class="btn btn-sm btn-primary">Apartar</button>
+            <button type="submit" name="direction" value="out" class="btn btn-sm btn-outline-secondary">Sacar</button>
+          </div>
+        </form>
+        {% if history[pot.id] %}
+        <details class="small mt-2">
+          <summary class="text-primary">Historial</summary>
+          <ul class="list-unstyled mb-0 mt-1">
+            {% for item in history[pot.id] %}
+            <li>
+              {{ item.date | short_date }} ·
+              <span class="{{ 'text-success' if item.amount_cents > 0 else 'text-danger' }}">{{ (item.amount_cents / 100) | eur }}</span>
+              · {{ "Gasto: " if item.kind == "expense" }}{{ item.text or ("Apartado" if item.amount_cents > 0 else "Sacado") }}
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-body-secondary small mb-0">Esta cuenta aún no tiene huchas.</p>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

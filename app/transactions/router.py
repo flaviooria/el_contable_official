@@ -12,6 +12,7 @@ from app.categories.service import user_categories
 from app.db import Db
 from app.periods.service import list_periods, payroll_key
 from app.periods.service import set_payroll as set_payroll_rule
+from app.pots.service import assign_expense, list_pots
 from app.security import CurrentUser, User
 from app.templating import templates
 from app.transactions import service
@@ -67,6 +68,7 @@ def transactions_page(
     pages = max(1, math.ceil(total / service.PAGE_SIZE))
     current = min(max(int(page) if page.isdigit() else 1, 1), pages)  # out of range -> nearest page
     offset = (current - 1) * service.PAGE_SIZE
+    transactions = service.list_transactions(conn, user.id, filters, limit=service.PAGE_SIZE, offset=offset)
     # Filters only: page links add their own page, and the import banner is shown once.
     filters_query = urlencode(
         [
@@ -82,9 +84,7 @@ def transactions_page(
             "user": user,
             "filters": filters,
             "accounts": list_accounts(conn, user.id),
-            "transactions": service.list_transactions(
-                conn, user.id, filters, limit=service.PAGE_SIZE, offset=offset
-            ),
+            "transactions": transactions,
             "pagination": {
                 "page": current,
                 "pages": pages,
@@ -98,6 +98,7 @@ def transactions_page(
             "notes_max_length": service.MAX_NOTES_LENGTH,
             "payroll_key": payroll_key(conn, user.id),
             "periods": list_periods(conn, user.id),
+            "pots": list_pots(conn, user.id),
             "imported": imported,
             "duplicates": duplicates,
             # After a full-page category save (no-JS fallback), come back to the same filters and page.
@@ -172,6 +173,25 @@ def set_fixed(
         raise HTTPException(status_code=404)
     if _wants_json(request):
         return JSONResponse({"kind": kind})
+    return RedirectResponse(f"/transactions?{return_query}", status_code=303)
+
+
+@router.post("/{transaction_id}/pot")
+def set_pot(
+    request: Request,
+    conn: Db,
+    user: CurrentUser,
+    transaction_id: int,
+    pot_id: Annotated[str, Form()] = "",
+    return_query: Annotated[str, Form()] = "",
+) -> Response:
+    """Pays this expense from a pot of its account (empty: from no pot)."""
+    if pot_id and not pot_id.isdigit():
+        raise HTTPException(status_code=400)
+    if not assign_expense(conn, user.id, transaction_id, int(pot_id) if pot_id else None):
+        raise HTTPException(status_code=404)
+    if _wants_json(request):
+        return JSONResponse({"pot_id": pot_id})
     return RedirectResponse(f"/transactions?{return_query}", status_code=303)
 
 

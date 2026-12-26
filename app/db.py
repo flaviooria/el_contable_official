@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     rule_key TEXT NOT NULL,
     notes TEXT NOT NULL DEFAULT '',  -- the user's own remark ("Observaciones")
     fixed_manual INTEGER,  -- expense chosen by hand as fixed (1) or variable (0); NULL = detected
+    pot_id INTEGER REFERENCES pots(id),  -- expense paid from this pot (same account): it draws it down
     UNIQUE (account_id, date, concept, amount_cents, balance_cents)
 );
 CREATE INDEX IF NOT EXISTS transactions_user_date ON transactions (user_id, date);
@@ -55,6 +56,24 @@ CREATE TABLE IF NOT EXISTS category_rules (
     key TEXT NOT NULL,
     category TEXT NOT NULL,
     PRIMARY KEY (user_id, key)
+);
+-- Pots (huchas): money set aside inside one bank account. Nothing moves in the bank.
+CREATE TABLE IF NOT EXISTS pots (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    name TEXT NOT NULL COLLATE NOCASE,
+    UNIQUE (account_id, name)
+);
+-- What the user put in (+) or took out (-). Balance = entries + expenses paid from the pot.
+CREATE TABLE IF NOT EXISTS pot_entries (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    pot_id INTEGER NOT NULL REFERENCES pots(id),
+    date TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    leftover_of TEXT  -- start of the pay period whose leftover this is (sent once per period)
 );
 -- The user's payroll as 'folded concept|' (a rule_key prefix): each one starts a pay period.
 CREATE TABLE IF NOT EXISTS payroll_rules (
@@ -101,6 +120,9 @@ def init_schema(conn: sqlite3.Connection) -> None:
     if transaction_columns and "fixed_manual" not in transaction_columns:
         with conn:
             conn.execute("ALTER TABLE transactions ADD COLUMN fixed_manual INTEGER")
+    if transaction_columns and "pot_id" not in transaction_columns:
+        with conn:
+            conn.execute("ALTER TABLE transactions ADD COLUMN pot_id INTEGER REFERENCES pots(id)")
     conn.executescript(SCHEMA)
 
 

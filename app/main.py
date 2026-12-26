@@ -12,6 +12,7 @@ from app.auth.router import router as auth_router
 from app.categories.router import router as categories_router
 from app.db import connect, init_schema
 from app.log_redaction import configure_logging
+from app.pots.router import router as pots_router
 from app.reports.router import router as reports_router
 from app.security import LoginRequiredError, secret_key
 from app.templating import APP_DIR
@@ -47,6 +48,7 @@ for router in (
     accounts_router,
     categories_router,
     transactions_router,
+    pots_router,
     reports_router,
 ):
     app.include_router(router)

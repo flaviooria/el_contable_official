@@ -79,9 +79,10 @@ def test_migration_adds_category_manual(conn: sqlite3.Connection) -> None:
     )
     init_schema(conn)
     assert tuple(
-        conn.execute("SELECT category_manual, notes, fixed_manual FROM transactions").fetchone()
+        conn.execute("SELECT category_manual, notes, fixed_manual, pot_id FROM transactions").fetchone()
     ) == (
         0,
         "",
+        None,
         None,
     )

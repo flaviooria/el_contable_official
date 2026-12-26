@@ -90,6 +90,8 @@ def delete_user(conn: sqlite3.Connection, user_id: int) -> bool:
     """Deletes the user and all their data (children first: foreign keys are enforced)."""
     for table in (
         "transactions",
+        "pot_entries",
+        "pots",
         "category_rules",
         "payroll_rules",
         "categories",

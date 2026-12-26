@@ -40,6 +40,11 @@ _RECURRING_IDS = f"""
           WHERE user_id = ? AND amount_cents <= -{MIN_RECURRING_AMOUNT_CENTS}
           GROUP BY amount_cents, substr(date, 1, 7))
         GROUP BY amount_cents HAVING COUNT(*) >= {MIN_RECURRING_MONTHS} AND MAX(n) = 1))"""  # noqa: S608 (only int constants)
+# Why an expense counts as fixed: 'manual' (chosen by hand) or 'recurring'; NULL = variable or income.
+# Takes [user_id] * 3 as parameters.
+_FIXED_BY = f"""CASE WHEN t.amount_cents >= 0 THEN NULL
+                     WHEN t.fixed_manual IS NOT NULL THEN CASE WHEN t.fixed_manual THEN 'manual' END
+                     WHEN t.id IN ({_RECURRING_IDS}) THEN 'recurring' END"""
 TEMPLATE_COLUMNS = {
     "Fecha": "date",
     "Concepto": "concept",
@@ -188,10 +193,8 @@ def list_transactions(
     where, where_params = _where(user_id, filters)
     params: list[object] = [user_id] * 3 + where_params
     sql = f"""SELECT t.id, t.date, t.concept, t.description, t.amount_cents, t.balance_cents,
-                     t.category, t.notes, t.rule_key, a.name AS account_name,
-                     CASE WHEN t.amount_cents >= 0 THEN NULL
-                          WHEN t.fixed_manual IS NOT NULL THEN CASE WHEN t.fixed_manual THEN 'manual' END
-                          WHEN t.id IN ({_RECURRING_IDS}) THEN 'recurring' END AS fixed_by
+                     t.category, t.notes, t.rule_key, t.account_id, t.pot_id, a.name AS account_name,
+                     {_FIXED_BY} AS fixed_by
               FROM transactions t JOIN accounts a ON a.id = t.account_id
               {where}
               ORDER BY t.date DESC, t.id DESC"""  # noqa: S608 (where is built from fixed fragments)

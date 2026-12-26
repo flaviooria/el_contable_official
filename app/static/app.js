@@ -112,11 +112,12 @@ document.querySelectorAll("form[data-category-form]").forEach((form) => {
   });
 });
 
-// One-field forms (notes, fixed/variable): saved in the background on change (a text field: when it loses
+// One-field forms (notes, fixed/variable, pot): saved in the background on change (a text field: when it loses
 // focus or on Enter). The server answers with the saved value; failures fall back to a full submit.
 const AUTOSAVE_MESSAGES = {
   notes: (value) => (value ? "Observaciones guardadas." : "Observaciones borradas."),
   kind: (value) => (value === "fixed" ? "Marcado como gasto fijo." : "Marcado como gasto variable."),
+  pot_id: (value) => (value ? "Gasto pagado con la hucha." : "Gasto sin hucha."),
 };
 document.querySelectorAll("form[data-autosave-form]").forEach((form) => {
   const field = form.querySelector("input:not([type=hidden]), select");

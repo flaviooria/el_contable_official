@@ -20,7 +20,7 @@ mise run format  # formatea y aplica los arreglos automáticos
 
 ## Estructura (vertical slicing)
 
-`app/<feature>/{router.py, service.py, templates/}`, una carpeta por funcionalidad: `auth`, `admin`, `accounts`, `transactions`, `categories`, `periods` y `reports`.
+`app/<feature>/{router.py, service.py, templates/}`, una carpeta por funcionalidad: `auth`, `admin`, `accounts`, `transactions`, `categories`, `periods`, `pots` y `reports`.
 - `router.py`: HTTP y formularios. La lógica va en `service.py`, que recibe `conn` y `user_id` y es fácil de testear.
 - `app/db.py`: el esquema y las migraciones.
 - `app/security.py`: contraseñas (argon2), JWT y las dependencias `CurrentUser` y `AdminUser`.
@@ -58,4 +58,4 @@ mise run format  # formatea y aplica los arreglos automáticos
 - **Gasto fijo o variable**: se decide **por movimiento, nunca por categoría** (una transferencia puede ser fija y las demás no). Por defecto es variable y lo que elige el usuario siempre gana (`fixed_manual`). Si un gasto se repite una vez al mes durante 3 meses (mismo concepto con ±25 %, o mismo importe ≥ 10 €), se sugiere como fijo hasta que el usuario lo cambie.
 - **Periodos de nómina** (`app/periods`): el usuario marca un ingreso como "Es mi nómina" y se recuerda solo su **concepto**, porque el banco cambia la descripción cada mes. Cada periodo va de una nómina al día antes de la siguiente. Una nómina que llega menos de 20 días después de otra (paga extra) no abre periodo. De momento hay **una sola nómina** por usuario. **Sobrante** = saldo de la cuenta justo antes de cobrar.
 - **Proyección de gasto**: se hace por periodo (o por mes natural si no hay nómina marcada). Se calcula como fijos pagados + fijos pendientes (los fijos del periodo anterior que aún no han aparecido) + variables extrapoladas por día.
-- **Huchas** (pendiente, fase 3): son **por cuenta bancaria** y las crea el usuario a mano, decidiendo cuánto aparta. Funcionan como sobres: un gasto se puede asignar a una hucha y la descuenta. Se guardan como historial de apuntes (saldo = suma). **Disponible libre** = saldo de la cuenta − huchas. Se podrá mandar el sobrante del periodo a una hucha.
+- **Huchas** (`app/pots`): son **por cuenta bancaria** y las crea el usuario a mano, decidiendo cuánto aparta o saca; en el banco no se mueve nada. Funcionan como sobres: un gasto de esa misma cuenta se puede pagar con una hucha (`transactions.pot_id`) y la descuenta. Se guardan como historial de apuntes (`pot_entries`); el saldo de una hucha es la suma de sus apuntes más sus gastos, y no se puede sacar más de lo que hay. **Disponible libre** = saldo de la cuenta (el "Disponible" de su último movimiento) − lo que queda en sus huchas (una hucha en negativo cuenta como 0). El sobrante del periodo actual se puede mandar a una hucha una sola vez (`leftover_of`), y el importe lo calcula el servidor, no el formulario. Borrar una hucha conserva sus gastos, pero sin hucha.
