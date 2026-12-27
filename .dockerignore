@@ -19,6 +19,8 @@ scripts/
 mise.toml
 mise.local.toml
 README.md
+# CSS source: the image only serves the compiled app/static/app.css.
+app/static/src/
 
 # Local-only admin bootstrap: production uses CONTABLE_ADMIN_* (see README).
 app/admin/create_admin.py

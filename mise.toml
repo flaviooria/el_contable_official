@@ -1,6 +1,8 @@
 [tools]
 python = "3.14.7"
 uv = "0.13.10"
+# Standalone binary (no Node): compiles app/static/src/app.css with Basecoat into app/static/app.css.
+"aqua:tailwindlabs/tailwindcss" = "4.3.5"
 
 [env]
 # Make uv use the mise-pinned Python on PATH instead of downloading its own.
@@ -12,9 +14,22 @@ _.file = { path = ".env", redact = true }
 description = "Instala dependencias (incluidas las de desarrollo)"
 run = "uv sync --frozen"
 
+[tasks.css]
+description = "Compila el CSS (Tailwind + Basecoat). Añade --watch para recompilar al guardar"
+run = "tailwindcss -i app/static/src/app.css -o app/static/app.css --minify"
+
+[tasks.css-check]
+description = "Falla si app/static/app.css no está compilado con lo último"
+run = '''
+out="$(mktemp)"
+tailwindcss -i app/static/src/app.css -o "$out" --minify 2>/dev/null
+cmp -s "$out" app/static/app.css || { rm -f "$out"; echo "app/static/app.css está desactualizado: ejecuta mise run css"; exit 1; }
+rm -f "$out"
+'''
+
 [tasks.dev]
 description = "Arranca la app en local con recarga automática"
-depends = ["install"]
+depends = ["install", "css"]
 # Without CONTABLE_SECRET_KEY a throwaway key is generated: sessions are lost on every restart.
 run = '''
 export CONTABLE_SECRET_KEY="${CONTABLE_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_urlsafe(48))')}"
@@ -44,7 +59,7 @@ run = "uv run pytest"
 
 [tasks.check]
 description = "Todo lo que debe pasar antes de un commit"
-depends = ["lint", "typecheck", "test"]
+depends = ["lint", "typecheck", "test", "css-check"]
 
 [tasks.secrets]
 description = "Genera los Docker secrets en ./secrets (para compose.yml y el VPS)"

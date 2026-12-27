@@ -1,46 +1,48 @@
 {# Shared filter bar: date range, account and free text, plus pay-period shortcuts. `action` is the page URL. #}
-<form method="get" action="{{ action }}" class="row g-2 align-items-end mb-4">
-  <div class="col-6 col-md-2">
-    <label for="date_from" class="form-label">Desde</label>
-    <input type="date" class="form-control" id="date_from" name="date_from" value="{{ filters.date_from or '' }}">
-  </div>
-  <div class="col-6 col-md-2">
-    <label for="date_to" class="form-label">Hasta</label>
-    <input type="date" class="form-control" id="date_to" name="date_to" value="{{ filters.date_to or '' }}">
-  </div>
-  <div class="col-12 col-md-2">
-    <label for="account_id" class="form-label">Cuenta</label>
-    <select class="form-select" id="account_id" name="account_id">
-      <option value="">Todas</option>
-      {% for account in accounts %}
-      <option value="{{ account.id }}" {{ "selected" if filters.account_id == account.id }}>{{ account.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
-  <div class="col-6 col-md-2">
-    <label for="kind" class="form-label">Tipo</label>
-    <select class="form-select" id="kind" name="kind">
-      <option value="">Todos</option>
-      <option value="fixed" {{ "selected" if filters.kind == "fixed" }}>Gastos fijos</option>
-      <option value="variable" {{ "selected" if filters.kind == "variable" }}>Gastos variables</option>
-    </select>
-  </div>
-  <div class="col-6 col-md-3">
-    <label for="q" class="form-label">Texto</label>
-    <input type="search" class="form-control" id="q" name="q" value="{{ filters.query }}" placeholder="Concepto o categoría">
-  </div>
-  <div class="col-auto">
-    <button type="submit" class="btn btn-primary">Filtrar</button>
-    <a href="{{ action }}" class="btn btn-link">Limpiar</a>
+<form method="get" action="{{ action }}" class="card mb-6" data-size="sm">
+  <div class="grid grid-cols-2 items-end gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_auto]">
+    <div class="field">
+      <label for="date_from">Desde</label>
+      <input type="date" id="date_from" name="date_from" value="{{ filters.date_from or '' }}">
+    </div>
+    <div class="field">
+      <label for="date_to">Hasta</label>
+      <input type="date" id="date_to" name="date_to" value="{{ filters.date_to or '' }}">
+    </div>
+    <div class="field">
+      <label for="account_id">Cuenta</label>
+      <select class="select w-full" id="account_id" name="account_id">
+        <option value="">Todas</option>
+        {% for account in accounts %}
+        <option value="{{ account.id }}" {{ "selected" if filters.account_id == account.id }}>{{ account.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="kind">Tipo</label>
+      <select class="select w-full" id="kind" name="kind">
+        <option value="">Todos</option>
+        <option value="fixed" {{ "selected" if filters.kind == "fixed" }}>Gastos fijos</option>
+        <option value="variable" {{ "selected" if filters.kind == "variable" }}>Gastos variables</option>
+      </select>
+    </div>
+    <div class="field col-span-2 md:col-span-1">
+      <label for="q">Texto</label>
+      <input type="search" id="q" name="q" value="{{ filters.query }}" placeholder="Concepto o categoría">
+    </div>
+    <div class="col-span-2 flex gap-2 md:col-span-1">
+      <button type="submit" class="btn">Filtrar</button>
+      <a href="{{ action }}" class="btn" data-variant="ghost">Limpiar</a>
+    </div>
   </div>
 </form>
 {% if periods %}
-<nav class="d-flex flex-wrap gap-2 align-items-center mb-4 small" aria-label="Periodos de nómina">
-  <span class="text-body-secondary">Periodos de nómina:</span>
+<nav class="mb-6 flex flex-wrap items-center gap-2 text-sm" aria-label="Periodos de nómina">
+  <span class="text-muted-foreground">Periodos de nómina:</span>
   {% for period in (periods | reverse | list)[:6] %}
   {% set end = period.end.isoformat() if period.end else "" %}
   {% set active = filters.date_from == period.start and (filters.date_to or None) == period.end %}
-  <a class="btn btn-sm {{ 'btn-primary' if active else 'btn-outline-secondary' }}" {{ 'aria-current="true"' if active }}
+  <a class="btn" data-size="sm" data-variant="{{ 'primary' if active else 'outline' }}" {{ 'aria-current="true"' if active }}
      href="{{ action }}?date_from={{ period.start.isoformat() }}&amp;date_to={{ end }}">
     {{ period.start | short_date }} – {{ period.end | short_date if period.end else "hoy" }}
   </a>

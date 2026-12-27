@@ -59,7 +59,7 @@ def test_periods_from_marked_payroll(login: LoginFactory, conn: sqlite3.Connecti
     assert "Nómina</span>" in page
     assert "?date_from=2026-11-27&amp;date_to=2026-12-23" in page  # period shortcut
     dashboard = client.get("/?date_from=2026-11-27").text
-    assert "periodo del 24/12/2026 al 19/01/2027" in dashboard  # open: as long as the previous one
+    assert "Periodo del 24/12/2026 al 19/01/2027" in dashboard  # open: as long as the previous one
     assert "que te sobraron del anterior" in dashboard
     assert "Pendiente: Alquiler" not in dashboard  # the previous period is outside the filter
 

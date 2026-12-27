@@ -6,40 +6,55 @@
   <meta name="color-scheme" content="light dark">
   <script src="{{ static_url('theme.js') }}"></script>
   <title>{% block title %}El Contable{% endblock %}</title>
-  <link rel="stylesheet" href="{{ static_url('vendor/bootstrap.min.css') }}">
-  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ static_url('app.css') }}">
 </head>
-<body>
+<body class="min-h-screen bg-background text-foreground antialiased">
   {% if user %}
-  <nav class="navbar navbar-expand bg-body-tertiary mb-4">
-    <div class="container flex-wrap">
-      <a class="navbar-brand" href="/">El Contable</a>
-      <ul class="navbar-nav me-auto flex-wrap">
-        <li class="nav-item"><a class="nav-link" href="/">Resumen</a></li>
-        <li class="nav-item"><a class="nav-link" href="/transactions">Movimientos</a></li>
-        <li class="nav-item"><a class="nav-link" href="/transactions/import">Importar</a></li>
-        <li class="nav-item"><a class="nav-link" href="/accounts">Cuentas</a></li>
-        <li class="nav-item"><a class="nav-link" href="/pots">Huchas</a></li>
-        <li class="nav-item"><a class="nav-link" href="/people">Personas</a></li>
-        <li class="nav-item"><a class="nav-link" href="/categories">Categorías</a></li>
-        {% if user.is_admin %}<li class="nav-item"><a class="nav-link" href="/admin/users">Usuarios</a></li>{% endif %}
-      </ul>
-      <label class="visually-hidden" for="theme-select">Tema</label>
-      <select class="form-select form-select-sm w-auto me-3" id="theme-select" data-theme-select>
-        <option value="auto">🖥 Sistema</option>
-        <option value="light">☀️ Claro</option>
-        <option value="dark">🌙 Oscuro</option>
-      </select>
-      <span class="navbar-text me-3 small">{{ user.email }}</span>
-      <a class="btn btn-link btn-sm me-2" href="/change-password">Contraseña</a>
-      <form method="post" action="/logout"><button type="submit" class="btn btn-outline-secondary btn-sm">Salir</button></form>
+  {% set path = request.url.path %}
+  {# (label, href, active): "/people/3" still highlights Personas. #}
+  {% set nav = [
+    ("Resumen", "/", path == "/"),
+    ("Movimientos", "/transactions", path == "/transactions"),
+    ("Importar", "/transactions/import", path == "/transactions/import"),
+    ("Cuentas", "/accounts", path == "/accounts"),
+    ("Huchas", "/pots", path == "/pots"),
+    ("Personas", "/people", path.startswith("/people")),
+    ("Categorías", "/categories", path == "/categories"),
+  ] %}
+  {% if user.is_admin %}{% set nav = nav + [("Usuarios", "/admin/users", path.startswith("/admin"))] %}{% endif %}
+  <header class="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <a href="/" class="flex items-center gap-2 font-semibold tracking-tight">
+        <span class="bg-primary text-primary-foreground grid size-8 place-items-center rounded-xl text-sm font-bold" aria-hidden="true">€</span>
+        El Contable
+      </a>
+      <nav aria-label="Principal" class="order-last flex w-full gap-1 overflow-x-auto lg:order-none lg:w-auto">
+        {% for label, href, active in nav %}
+        <a href="{{ href }}" class="btn shrink-0" data-size="sm" data-variant="{{ 'secondary' if active else 'ghost' }}"
+           {{ 'aria-current="page"' if active }}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="ms-auto flex items-center gap-2">
+        {# Basecoat Theme Switcher; the click is wired in app.js (the CSP blocks its inline onclick). #}
+        <button type="button" class="btn" data-variant="outline" data-size="icon-sm" data-theme-toggle
+                data-tooltip="Cambiar tema" data-side="bottom">
+          <span class="sr-only dark:hidden">Cambiar a modo oscuro</span>
+          <span class="sr-only hidden dark:inline">Cambiar a modo claro</span>
+          <span class="hidden dark:block"><svg aria-hidden="true" class="lucide lucide-sun" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg></span>
+          <span class="block dark:hidden"><svg aria-hidden="true" class="lucide lucide-moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></svg></span>
+        </button>
+        <span class="text-muted-foreground hidden text-sm 2xl:inline">{{ user.email }}</span>
+        <a class="btn" data-variant="ghost" data-size="sm" href="/change-password">Contraseña</a>
+        <form method="post" action="/logout"><button type="submit" class="btn" data-variant="outline" data-size="sm">Salir</button></form>
+      </div>
     </div>
-  </nav>
+  </header>
   {% endif %}
-  <main class="container pb-5">
+  <main class="mx-auto max-w-7xl px-4 py-8">
     {% block content %}{% endblock %}
   </main>
   {% block scripts %}{% endblock %}
+  <script src="{{ static_url('vendor/basecoat/basecoat.min.js') }}"></script>
   <script src="{{ static_url('app.js') }}"></script>
 </body>
 </html>

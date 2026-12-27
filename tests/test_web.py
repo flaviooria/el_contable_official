@@ -81,7 +81,7 @@ def test_users_cannot_see_or_touch_each_other(login: LoginFactory, conn: sqlite3
     assert "Taxi" in alice.get("/transactions").text
     dashboard = alice.get("/")
     assert dashboard.status_code == 200
-    assert "Proyección de gasto · septiembre de 2026" in dashboard.text
+    assert "Proyección de gasto</h2>" in dashboard.text and "<p>septiembre de 2026</p>" in dashboard.text
     assert "¿Qué cuenta como gasto hormiga?" in dashboard.text
     assert "Content-Security-Policy" in dashboard.headers
 
@@ -343,7 +343,7 @@ def test_transactions_are_paged_by_10(login: LoginFactory) -> None:
     second = client.get("/transactions?page=2")
     assert second.text.count("data-category-form") == 9
     assert "Mostrando 11–19 de 19 movimientos" in second.text
-    assert 'aria-current="page"><span class="page-link">2<' in second.text
+    assert 'aria-current="page">2</span>' in second.text
 
     assert "Mostrando 11–19" in client.get("/transactions?page=99").text  # clamped to the last page
     assert "Mostrando 1–10" in client.get("/transactions?page=abc").text
@@ -370,7 +370,7 @@ def test_category_is_a_select_with_the_current_value(login: LoginFactory) -> Non
     assert "data-category-select" in page and "<datalist" not in page
     assert '<option value="Otros" selected>Otros</option>' in page
     assert '<option value="Supermercado" >Supermercado</option>' in page
-    assert "tom-select.complete.min.js?v=" in page and "tom-select.bootstrap5.min.css?v=" in page
+    assert "tom-select" not in page  # plain native select: new categories are created in Categorías
 
 
 def test_notes_saved_shown_and_exported(login: LoginFactory, conn: sqlite3.Connection) -> None:

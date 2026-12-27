@@ -1,79 +1,79 @@
 {% extends "base.html" %}
 {% block title %}Movimientos · El Contable{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="{{ static_url('vendor/tom-select.bootstrap5.min.css') }}">
-<link rel="stylesheet" href="{{ static_url('app.css') }}">
-{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Movimientos</h1>
+<h1 class="mb-6 text-2xl font-semibold tracking-tight">Movimientos</h1>
 {% if imported is not none %}
-<div class="alert alert-success" role="status">
-  Importados {{ imported }} movimientos nuevos{% if duplicates %} ({{ duplicates }} ya existían y se han omitido){% endif %}.
-  {% if filters.date_from and filters.date_to %}
-  <br>Fechas leídas como <strong>día/mes/año</strong>: del <strong>{{ filters.date_from | long_date }}</strong>
-  al <strong>{{ filters.date_to | long_date }}</strong>. Se muestra ese periodo.
-  {% endif %}
+<div class="alert mb-4" data-variant="success" role="status">
+  <section>
+    <p>Importados {{ imported }} movimientos nuevos{% if duplicates %} ({{ duplicates }} ya existían y se han omitido){% endif %}.</p>
+    {% if filters.date_from and filters.date_to %}
+    <p>Fechas leídas como <strong>día/mes/año</strong>: del <strong>{{ filters.date_from | long_date }}</strong>
+    al <strong>{{ filters.date_to | long_date }}</strong>. Se muestra ese periodo.</p>
+    {% endif %}
+  </section>
 </div>
 {% endif %}
 {% with action="/transactions" %}{% include "filters.html" %}{% endwith %}
 
-<div id="save-status" class="visually-hidden" role="status" aria-live="polite"></div>
+<div id="save-status" class="sr-only" role="status" aria-live="polite"></div>
 {% if transactions %}
 {% set p = pagination %}
-<p class="text-body-secondary small">
-  Mostrando {{ p.first }}–{{ p.last }} de {{ p.total }} movimientos.
-  Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
-  (y se recordará en próximas importaciones). Gestiona tu lista en <a href="/categories">Categorías</a>.
-  En <em>Tipo</em> marca cada gasto como fijo o variable: los que se repiten una vez al mes salen como fijos hasta que lo cambies.
-  En <em>Observaciones</em>, asigna un movimiento a una de tus <a href="/people">personas</a>: un gasto que pagaste por ellas o les devuelves, o un Bizum con el que te pagan.
-  Si la cuenta tiene <a href="/pots">huchas</a>, elige con cuál se paga un gasto y la descontará.
-  En un ingreso, pulsa <em>Es mi nómina</em>: cada nómina empieza un periodo (hasta el día antes de la siguiente).
-  Escribe una nota en <em>Observaciones</em> y se guarda al salir del campo o pulsar Intro.
-</p>
-<div class="table-responsive">
-<table class="table table-sm align-middle">
+<p class="mb-2 text-sm font-medium">Mostrando {{ p.first }}–{{ p.last }} de {{ p.total }} movimientos.</p>
+<details class="help mb-4">
+  <summary>Cómo usar esta tabla</summary>
+  <ul class="text-muted-foreground mt-2 grid max-w-4xl list-disc gap-1 ps-5 text-sm">
+    <li>Cambiar una categoría solo afecta a ese movimiento; después podrás aplicarla a los demás con el mismo concepto
+      (y se recordará en próximas importaciones). Gestiona tu lista en <a class="text-primary hover:underline" href="/categories">Categorías</a>.</li>
+    <li>En <em>Tipo</em> marca cada gasto como fijo o variable: los que se repiten una vez al mes salen como fijos hasta que lo cambies.</li>
+    <li>En <em>Observaciones</em>, asigna un movimiento a una de tus <a class="text-primary hover:underline" href="/people">personas</a>: un gasto que pagaste por ellas o les devuelves, o un Bizum con el que te pagan.</li>
+    <li>Si la cuenta tiene <a class="text-primary hover:underline" href="/pots">huchas</a>, elige con cuál se paga un gasto y la descontará.</li>
+    <li>En un ingreso, pulsa <em>Es mi nómina</em>: cada nómina empieza un periodo (hasta el día antes de la siguiente).</li>
+    <li>Escribe una nota en <em>Observaciones</em> y se guarda al salir del campo o pulsar Intro.</li>
+  </ul>
+</details>
+<div class="table-container bg-card rounded-2xl border">
+<table class="table">
   <thead>
     <tr><th>Fecha</th><th>Cuenta</th><th>Concepto</th><th class="text-end">Importe</th><th class="text-end">Disponible</th><th>Categoría</th><th>Tipo</th><th>Observaciones</th></tr>
   </thead>
   <tbody>
   {% for transaction in transactions %}
-    <tr>
-      <td class="text-nowrap">{{ transaction.date | short_date }}</td>
+    <tr class="align-top">
+      <td class="whitespace-nowrap">{{ transaction.date | short_date }}</td>
       <td>{{ transaction.account_name }}</td>
-      <td>{{ transaction.concept }}<br><span class="small text-body-secondary">{{ transaction.description }}</span></td>
-      <td class="text-end text-nowrap {{ 'text-success' if transaction.amount_cents > 0 else 'text-danger' }}">{{ (transaction.amount_cents / 100) | eur }}</td>
-      <td class="text-end text-nowrap">{{ (transaction.balance_cents / 100) | eur }}</td>
-      <td>
+      <td class="min-w-48 whitespace-normal"><span class="font-medium">{{ transaction.concept }}</span><br><span class="text-muted-foreground text-xs">{{ transaction.description }}</span></td>
+      <td class="text-end whitespace-nowrap font-medium tabular-nums {{ 'text-positive' if transaction.amount_cents > 0 else 'text-negative' }}">{{ (transaction.amount_cents / 100) | eur }}</td>
+      <td class="text-muted-foreground text-end whitespace-nowrap tabular-nums">{{ (transaction.balance_cents / 100) | eur }}</td>
+      <td class="min-w-44">
         <form method="post" action="/transactions/{{ transaction.id }}/category" data-category-form data-transaction-id="{{ transaction.id }}">
           <input type="hidden" name="return_query" value="{{ return_query }}">
-          <label class="visually-hidden" for="category-{{ transaction.id }}">Categoría de {{ transaction.concept }}</label>
-          <select class="form-select form-select-sm" id="category-{{ transaction.id }}" name="category" required data-category-select>
+          <label class="sr-only" for="category-{{ transaction.id }}">Categoría de {{ transaction.concept }}</label>
+          <select class="select w-full" data-size="sm" id="category-{{ transaction.id }}" name="category" required data-category-select>
             {% for category in categories %}
             <option value="{{ category }}" {{ "selected" if category == transaction.category }}>{{ category }}</option>
             {% endfor %}
           </select>
         </form>
-
       </td>
-      <td>
+      <td class="min-w-36">
         {% if transaction.amount_cents < 0 %}
         <form method="post" action="/transactions/{{ transaction.id }}/fixed" data-autosave-form>
           <input type="hidden" name="return_query" value="{{ return_query }}">
-          <label class="visually-hidden" for="kind-{{ transaction.id }}">Tipo de gasto de {{ transaction.concept }}</label>
-          <select class="form-select form-select-sm" id="kind-{{ transaction.id }}" name="kind">
+          <label class="sr-only" for="kind-{{ transaction.id }}">Tipo de gasto de {{ transaction.concept }}</label>
+          <select class="select w-full" data-size="sm" id="kind-{{ transaction.id }}" name="kind">
             <option value="variable" {{ "selected" if not transaction.fixed_by }}>Variable</option>
             <option value="fixed" {{ "selected" if transaction.fixed_by }}>Fijo</option>
           </select>
           {% if transaction.fixed_by == "recurring" %}
-          <span class="small text-body-secondary" data-autosave-hint>Detectado: se repite cada mes</span>
+          <span class="text-muted-foreground mt-1 block text-xs" data-autosave-hint>Detectado: se repite cada mes</span>
           {% endif %}
         </form>
         {% set account_pots = pots | selectattr("account_id", "equalto", transaction.account_id) | list %}
         {% if account_pots or transaction.pot_id %}
         <form method="post" action="/transactions/{{ transaction.id }}/pot" data-autosave-form class="mt-1">
           <input type="hidden" name="return_query" value="{{ return_query }}">
-          <label class="visually-hidden" for="pot-{{ transaction.id }}">Hucha con la que se paga {{ transaction.concept }}</label>
-          <select class="form-select form-select-sm" id="pot-{{ transaction.id }}" name="pot_id">
+          <label class="sr-only" for="pot-{{ transaction.id }}">Hucha con la que se paga {{ transaction.concept }}</label>
+          <select class="select w-full" data-size="sm" id="pot-{{ transaction.id }}" name="pot_id">
             <option value="">Sin hucha</option>
             {% for pot in account_pots %}
             <option value="{{ pot.id }}" {{ "selected" if pot.id == transaction.pot_id }}>Hucha: {{ pot.name }}</option>
@@ -82,38 +82,38 @@
         </form>
         {% endif %}
         {% elif payroll_key and transaction.rule_key.startswith(payroll_key) %}
-        <span class="badge text-bg-success">Nómina</span>
+        <span class="badge">Nómina</span>
         {% else %}
         <form method="post" action="/transactions/{{ transaction.id }}/payroll">
           <input type="hidden" name="return_query" value="{{ return_query }}">
-          <button type="submit" class="btn btn-link btn-sm p-0 text-start">Es mi nómina</button>
+          <button type="submit" class="btn" data-variant="outline" data-size="xs">Es mi nómina</button>
         </form>
         {% endif %}
       </td>
-      <td>
+      <td class="min-w-56">
         {% for link in debt_links.get(transaction.id, []) %}
-        <a class="d-block small" href="/people/{{ link.person_id }}">👤 {{ link.name }} · {{ (link.amount_cents / 100) | eur }}</a>
+        <a class="badge mb-1" data-variant="secondary" href="/people/{{ link.person_id }}">👤 {{ link.name }} · {{ (link.amount_cents / 100) | eur }}</a>
         {% endfor %}
         {% if people %}
-        <details class="small mb-1">
-          <summary class="text-primary">{{ "Repartir o es para alguien" if transaction.amount_cents < 0 else "Me lo paga alguien" }}</summary>
-          <form method="post" action="/transactions/{{ transaction.id }}/person" class="d-flex flex-wrap gap-1 mt-1">
+        <details class="help mb-1">
+          <summary>{{ "Repartir o es para alguien" if transaction.amount_cents < 0 else "Me lo paga alguien" }}</summary>
+          <form method="post" action="/transactions/{{ transaction.id }}/person" class="mt-1 flex flex-wrap gap-1">
             <input type="hidden" name="return_query" value="{{ return_query }}">
-            <label class="visually-hidden" for="person-{{ transaction.id }}">Persona</label>
-            <select class="form-select form-select-sm w-auto" id="person-{{ transaction.id }}" name="person_id">
+            <label class="sr-only" for="person-{{ transaction.id }}">Persona</label>
+            <select class="select" data-size="sm" id="person-{{ transaction.id }}" name="person_id">
               {% for person in people %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}
             </select>
-            <label class="visually-hidden" for="person-amount-{{ transaction.id }}">Importe</label>
-            <input type="text" inputmode="decimal" class="form-control form-control-sm w-auto" size="7" id="person-amount-{{ transaction.id }}"
+            <label class="sr-only" for="person-amount-{{ transaction.id }}">Importe</label>
+            <input type="text" inputmode="decimal" class="input h-8 w-24" id="person-amount-{{ transaction.id }}"
                    name="amount" required value="{{ '%.2f' | format((transaction.amount_cents | abs) / 100) | replace('.', ',') }}">
-            <button type="submit" class="btn btn-sm btn-outline-primary">Asignar</button>
+            <button type="submit" class="btn" data-variant="outline" data-size="sm">Asignar</button>
           </form>
         </details>
         {% endif %}
         <form method="post" action="/transactions/{{ transaction.id }}/notes" data-autosave-form>
           <input type="hidden" name="return_query" value="{{ return_query }}">
-          <label class="visually-hidden" for="notes-{{ transaction.id }}">Observaciones de {{ transaction.concept }}</label>
-          <input class="form-control form-control-sm" id="notes-{{ transaction.id }}" name="notes" type="text"
+          <label class="sr-only" for="notes-{{ transaction.id }}">Observaciones de {{ transaction.concept }}</label>
+          <input class="input h-8" id="notes-{{ transaction.id }}" name="notes" type="text"
                  maxlength="{{ notes_max_length }}" value="{{ transaction.notes }}" placeholder="Añadir nota">
         </form>
       </td>
@@ -124,28 +124,29 @@
 </div>
 {% if p.pages > 1 %}
 {% macro page_href(number) %}/transactions?{{ p.filters_query ~ '&' if p.filters_query }}page={{ number }}{% endmacro %}
-<nav aria-label="Páginas de movimientos">
-  <ul class="pagination pagination-sm flex-wrap justify-content-center mt-3">
-    <li class="page-item {{ 'disabled' if p.page == 1 }}">
-      <a class="page-link" href="{{ page_href(p.page - 1) }}" aria-label="Página anterior">« Anterior</a>
+<nav aria-label="Páginas de movimientos" class="mt-4 flex justify-center">
+  <ul class="flex flex-wrap items-center gap-1">
+    <li>
+      {% if p.page == 1 %}<span class="btn opacity-50" data-variant="ghost" aria-disabled="true">« Anterior</span>
+      {% else %}<a class="btn" data-variant="ghost" href="{{ page_href(p.page - 1) }}" aria-label="Página anterior">« Anterior</a>{% endif %}
     </li>
     {% for number in p.window %}
       {% if number is none %}
-      <li class="page-item disabled"><span class="page-link">…</span></li>
+      <li><span class="text-muted-foreground px-2">…</span></li>
       {% elif number == p.page %}
-      <li class="page-item active" aria-current="page"><span class="page-link">{{ number }}</span></li>
+      <li><span class="btn" data-variant="outline" data-size="icon" aria-current="page">{{ number }}</span></li>
       {% else %}
-      <li class="page-item"><a class="page-link" href="{{ page_href(number) }}">{{ number }}</a></li>
+      <li><a class="btn" data-variant="ghost" data-size="icon" href="{{ page_href(number) }}">{{ number }}</a></li>
       {% endif %}
     {% endfor %}
-    <li class="page-item {{ 'disabled' if p.page == p.pages }}">
-      <a class="page-link" href="{{ page_href(p.page + 1) }}" aria-label="Página siguiente">Siguiente »</a>
+    <li>
+      {% if p.page == p.pages %}<span class="btn opacity-50" data-variant="ghost" aria-disabled="true">Siguiente »</span>
+      {% else %}<a class="btn" data-variant="ghost" href="{{ page_href(p.page + 1) }}" aria-label="Página siguiente">Siguiente »</a>{% endif %}
     </li>
   </ul>
 </nav>
 {% endif %}
 {% else %}
-<p class="text-body-secondary">No hay movimientos. <a href="/transactions/import">Importa una plantilla</a>.</p>
+<p class="text-muted-foreground">No hay movimientos. <a class="text-primary hover:underline" href="/transactions/import">Importa una plantilla</a>.</p>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ static_url('vendor/tom-select.complete.min.js') }}"></script>{% endblock %}
