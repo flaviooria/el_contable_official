@@ -1,5 +1,5 @@
 {# A person's balance in words. Needs `person` with balance_cents. #}
 {% set balance = person.balance_cents %}
-{% if balance > 0 %}<span class="text-success">Te debe {{ (balance / 100) | eur }}</span>
-{% elif balance < 0 %}<span class="text-danger">Le debes {{ (-balance / 100) | eur }}</span>
-{% else %}<span class="text-body-secondary">En paz</span>{% endif %}
+{% if balance > 0 %}<span class="text-positive font-medium">Te debe {{ (balance / 100) | eur }}</span>
+{% elif balance < 0 %}<span class="text-negative font-medium">Le debes {{ (-balance / 100) | eur }}</span>
+{% else %}<span class="text-muted-foreground">En paz</span>{% endif %}

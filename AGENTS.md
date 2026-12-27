@@ -9,13 +9,15 @@ App web de finanzas personales. Cada usuario importa el Excel de su banco (`plan
 ## Stack y comandos
 
 - Python 3.14 con **uv**, **FastAPI** y **Jinja2** (HTML renderizado en servidor), **SQLite**, pandas y openpyxl.
-- Frontend: **Bootstrap** minificado en `app/static/vendor/` (nada de Pico.css), Tom Select y Chart.js. Sin frameworks JS. Todo el JS propio está en `app/static/app.js`, nunca inline, porque la CSP es `script-src 'self'`.
+- Frontend: **[Basecoat](https://basecoatui.com)** (estilo shadcn en HTML, pack *Maia*) sobre **Tailwind CSS 4**, más Chart.js. Sin frameworks JS. Temas: *Corporate* en claro y *Dracula* en oscuro (tokens en `app/static/src/app.css`); el cambio de tema es el Theme Switcher de Basecoat (`basecoat.min.js`). Todo el JS propio está en `app/static/app.js`, nunca inline, porque la CSP es `script-src 'self'`.
+- CSS: se edita `app/static/src/app.css` (tema de marca y ajustes) y se compila con `mise run css` (CLI standalone de Tailwind, sin Node) a `app/static/app.css`, que se versiona. `mise run check` falla si está desactualizado. Componentes de Basecoat con su HTML documentado (`btn` + `data-variant`, `card`, `field`, `alert`, `table`…); para importes, `text-positive` / `text-negative`.
 - Herramientas: **ruff** (lint y formato, línea de 110), **mypy strict** y **pytest**.
 
 ```bash
 mise run dev     # app en local con recarga
 mise run check   # lint + tipos + tests: debe pasar antes de cada commit
 mise run format  # formatea y aplica los arreglos automáticos
+mise run css     # recompila el CSS (añade -- --watch para recompilar al guardar)
 ```
 
 ## Estructura (vertical slicing)

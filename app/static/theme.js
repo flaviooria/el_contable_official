@@ -1,38 +1,26 @@
 // Loaded in <head> (blocking, tiny) so the theme is set before the first paint: no light flash.
-// "auto" follows the operating system; the viewer's choice lives only in this browser.
+// Same key as Basecoat's theme API (window.basecoat.theme), which the switcher button uses.
+// Until the viewer picks one, it follows the operating system.
 "use strict";
 
 (() => {
   const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-
-  const storedChoice = () => {
+  const stored = () => {
     try {
-      return localStorage.getItem("theme") || "auto";
+      return localStorage.getItem("themeMode");
     } catch {
-      return "auto"; // storage blocked (private mode): just follow the system
+      return null; // storage blocked (private mode): just follow the system
     }
   };
-
-  const apply = (choice) => {
-    const theme = choice === "auto" ? (darkQuery.matches ? "dark" : "light") : choice;
-    document.documentElement.setAttribute("data-bs-theme", theme);
-    document.dispatchEvent(new Event("themechange"));
+  const apply = () => {
+    const mode = stored();
+    document.documentElement.classList.toggle("dark", mode ? mode === "dark" : darkQuery.matches);
   };
-
-  apply(storedChoice());
+  apply();
   darkQuery.addEventListener("change", () => {
-    if (storedChoice() === "auto") apply("auto");
+    if (!stored()) {
+      apply();
+      document.dispatchEvent(new CustomEvent("basecoat:themechange")); // charts repaint like on a toggle
+    }
   });
-
-  window.theme = {
-    current: storedChoice,
-    set: (choice) => {
-      try {
-        localStorage.setItem("theme", choice);
-      } catch {
-        // not persisted, still applied for this page
-      }
-      apply(choice);
-    },
-  };
 })();

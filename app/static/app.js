@@ -8,16 +8,14 @@ document.querySelectorAll("form[data-confirm]").forEach((form) => {
   });
 });
 
-document.querySelectorAll("[data-theme-select]").forEach((select) => {
-  select.value = window.theme.current();
-  select.addEventListener("change", () => window.theme.set(select.value));
+// Basecoat Theme Switcher: its docs use an inline onclick, which the CSP blocks, so it is wired here.
+document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+  button.addEventListener("click", () => window.basecoat.theme.toggle());
 });
 
-// Category picker: Tom Select (search + "Añadir «…»" for new ones), saved in the background without
+// Category picker (native select; new categories are created in Categorías), saved in the background without
 // reloading, so the page keeps its scroll. Any failure falls back to a normal submit: no change is lost.
 const saveStatus = document.getElementById("save-status");
-const MAX_CATEGORY_LENGTH = 40;
-const cleanCategory = (text) => text.replace(/\s+/g, " ").trim();
 const flash = (element, className) => {
   element.classList.add(className);
   setTimeout(() => element.classList.remove(className), 1500);
@@ -30,21 +28,13 @@ const postJson = async (url, body) => {
   return response.json();
 };
 
-// Shows a saved category in the given rows (silently: no new save) and offers it in every picker.
+// Shows a saved category in the given rows (silently: no new save).
 const showCategory = (category, ids) => {
-  document.querySelectorAll("select[data-category-select]").forEach((other) => {
-    other.tomselect?.addOption({ value: category, text: category });
-  });
   ids.forEach((id) => {
     const other = document.querySelector(`form[data-transaction-id="${id}"] select[data-category-select]`);
     if (!other) return; // on another page: already saved on the server
-    if (other.tomselect) {
-      if (other.tomselect.getValue() !== category) other.tomselect.setValue(category, true);
-      flash(other.tomselect.wrapper, "is-valid");
-    } else {
-      other.value = category;
-      flash(other, "is-valid");
-    }
+    other.value = category;
+    flash(other, "is-valid");
   });
 };
 
@@ -52,7 +42,9 @@ const showCategory = (category, ids) => {
 const offerApplyToSimilar = (form, { concept, similar_count: count }) => {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn-link btn-sm p-0 mt-1 text-start";
+  button.className = "btn mt-1";
+  button.dataset.variant = "link";
+  button.dataset.size = "xs";
   button.dataset.applySimilar = "";
   button.textContent = `Aplicar también a los otros ${count} de «${concept}»`; // textContent: no HTML injection
   button.addEventListener("click", async () => {
@@ -74,28 +66,7 @@ const offerApplyToSimilar = (form, { concept, similar_count: count }) => {
 
 document.querySelectorAll("form[data-category-form]").forEach((form) => {
   const select = form.querySelector("select[data-category-select]");
-  if (window.TomSelect) {
-    const picker = new TomSelect(select, {
-      create: (input) => ({ value: cleanCategory(input), text: cleanCategory(input) }),
-      createFilter: (input) => cleanCategory(input).length > 0 && cleanCategory(input).length <= MAX_CATEGORY_LENGTH,
-      maxOptions: null,
-      dropdownParent: "body", // the table scrolls sideways on phones and would clip the list
-      render: {
-        option_create: (data, escape) => `<div class="create">➕ Añadir <strong>${escape(data.input)}</strong></div>`,
-        no_results: () => '<div class="no-results">Sin coincidencias</div>',
-      },
-      onChange: () => form.requestSubmit(),
-      onDropdownClose() {
-        this.wrapper.classList.remove("is-typing");
-      },
-    });
-    // While typing, hide the current category (see app.css) so only the typed text shows.
-    picker.control_input.addEventListener("input", () => {
-      picker.wrapper.classList.toggle("is-typing", picker.control_input.value.length > 0);
-    });
-  } else {
-    select.addEventListener("change", () => form.requestSubmit());
-  }
+  select.addEventListener("change", () => form.requestSubmit());
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -106,7 +77,7 @@ document.querySelectorAll("form[data-category-form]").forEach((form) => {
       saveStatus.textContent = `Categoría «${result.category}» guardada en este movimiento.`;
       if (result.similar_count > 0) offerApplyToSimilar(form, result);
     } catch {
-      (select.tomselect?.wrapper ?? select).classList.add("is-invalid");
+      select.classList.add("is-invalid");
       form.submit(); // native submit: skips this handler, regular full-page save
     }
   });
@@ -150,28 +121,39 @@ if (chartData && window.Chart) {
   const charts = [];
   const PALETTE = ["#36a2eb", "#ff6384", "#ff9f40", "#ffcd56", "#4bc0c0", "#9966ff", "#c9cbcf", "#2ecc71", "#e67e22", "#8e44ad"];
 
-  // Text, grid and slice borders follow Bootstrap's light/dark variables.
+  // Text, grid, bars and slice borders follow the Basecoat theme tokens (light/dark).
+  // Chart.js cannot parse the oklch() the tokens use: paint one pixel and read it back as rgba.
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const token = (name) => {
+    pixel.clearRect(0, 0, 1, 1);
+    pixel.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    pixel.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+  };
   const applyThemeColors = () => {
-    const css = getComputedStyle(document.documentElement);
-    Chart.defaults.color = css.getPropertyValue("--bs-body-color").trim();
-    Chart.defaults.borderColor = css.getPropertyValue("--bs-border-color").trim();
+    Chart.defaults.color = token("--muted-foreground");
+    Chart.defaults.borderColor = token("--border");
     charts.forEach((chart) => {
       if (chart.config.type === "doughnut") {
-        chart.data.datasets[0].borderColor = css.getPropertyValue("--bs-body-bg").trim();
+        chart.data.datasets[0].borderColor = token("--card");
+      } else {
+        chart.data.datasets[0].backgroundColor = token("--chart-1");
+        chart.data.datasets[1].backgroundColor = token("--chart-2");
       }
       chart.update("none");
     });
   };
   applyThemeColors();
-  document.addEventListener("themechange", applyThemeColors);
+  document.addEventListener("basecoat:themechange", applyThemeColors);
 
   charts.push(new Chart(document.getElementById("income-expenses-chart"), {
     type: "bar",
     data: {
       labels: data.months,
       datasets: [
-        { label: "Ingresos", data: data.income, backgroundColor: "#198754" },
-        { label: "Gastos", data: data.expenses, backgroundColor: "#dc3545" },
+        { label: "Ingresos", data: data.income, borderRadius: 6, backgroundColor: token("--chart-1") },
+        { label: "Gastos", data: data.expenses, borderRadius: 6, backgroundColor: token("--chart-2") },
       ],
     },
     options: { plugins: { tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${euros(ctx.parsed.y)}` } } } },

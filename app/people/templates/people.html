@@ -1,34 +1,34 @@
 {% extends "base.html" %}
 {% block title %}Personas · El Contable{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Personas</h1>
-{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-<p class="small text-body-secondary">
-  Apunta aquí a quién le debes dinero o quién te lo debe. Desde <a href="/transactions">Movimientos</a> puedes
+<h1 class="mb-2 text-2xl font-semibold tracking-tight">Personas</h1>
+{% if error %}<div class="alert mb-4" data-variant="destructive" role="alert"><section>{{ error }}</section></div>{% endif %}
+<p class="text-muted-foreground mb-6 max-w-3xl text-sm">
+  Apunta aquí a quién le debes dinero o quién te lo debe. Desde <a class="text-primary hover:underline" href="/transactions">Movimientos</a> puedes
   repartir un gasto («pagué la cena, Ana me debe 30 €») o marcar un Bizum como devolución; lo que pagan otros por ti
   (no aparece en tu banco) se apunta a mano en la página de cada persona.
 </p>
-<form method="post" action="/people" class="row g-2 align-items-end mb-4">
-  <div class="col-12 col-md-4">
-    <label for="person-name" class="form-label">Nombre</label>
-    <input type="text" class="form-control" id="person-name" name="name" required maxlength="40" placeholder="p. ej. Ana">
+<form method="post" action="/people" class="mb-6 flex flex-wrap items-end gap-3">
+  <div class="field w-full md:w-72">
+    <label for="person-name">Nombre</label>
+    <input type="text" id="person-name" name="name" required maxlength="40" placeholder="p. ej. Ana">
   </div>
-  <div class="col-12 col-md-4">
-    <label for="person-email" class="form-label">Correo (opcional, para enviarle el extracto)</label>
-    <input type="email" class="form-control" id="person-email" name="email" maxlength="200">
+  <div class="field w-full md:w-96">
+    <label for="person-email">Correo (opcional, para enviarle el extracto)</label>
+    <input type="email" id="person-email" name="email" maxlength="200">
   </div>
-  <div class="col-auto"><button type="submit" class="btn btn-primary">Añadir</button></div>
+  <button type="submit" class="btn">Añadir</button>
 </form>
 {% if people %}
-<ul class="list-group">
+<ul class="bg-card divide-y rounded-2xl border">
   {% for person in people %}
-  <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <a href="/people/{{ person.id }}">{{ person.name }}</a>
+  <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+    <a class="font-medium hover:underline" href="/people/{{ person.id }}">{{ person.name }}</a>
     {% include "debt_balance.html" %}
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="text-body-secondary">Todavía no has añadido a nadie.</p>
+<p class="text-muted-foreground">Todavía no has añadido a nadie.</p>
 {% endif %}
 {% endblock %}

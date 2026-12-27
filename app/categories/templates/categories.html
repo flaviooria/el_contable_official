@@ -1,40 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Categorías · El Contable{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Mis categorías</h1>
-{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-{% if created %}<div class="alert alert-success" role="status">Categoría «{{ created }}» lista.</div>{% endif %}
+<h1 class="mb-6 text-2xl font-semibold tracking-tight">Mis categorías</h1>
+{% if error %}<div class="alert mb-4" data-variant="destructive" role="alert"><section>{{ error }}</section></div>{% endif %}
+{% if created %}<div class="alert mb-4" data-variant="success" role="status"><section>Categoría «{{ created }}» lista.</section></div>{% endif %}
 {% if deleted %}
-<div class="alert alert-success" role="status">
-  Categoría «{{ deleted }}» borrada.{% if moved %} {{ moved }} movimiento(s) han pasado a «Otros».{% endif %}
+<div class="alert mb-4" data-variant="success" role="status">
+  <section>Categoría «{{ deleted }}» borrada.{% if moved %} {{ moved }} movimiento(s) han pasado a «Otros».{% endif %}</section>
 </div>
 {% endif %}
 
-<form method="post" action="/categories" class="row g-2 align-items-end mb-4">
-  <div class="col-12 col-md-6">
-    <label for="name" class="form-label">Nueva categoría</label>
-    <input type="text" class="form-control" id="name" name="name" required maxlength="40" placeholder="p. ej. Mascotas">
+<form method="post" action="/categories" class="mb-6 flex flex-wrap items-end gap-3">
+  <div class="field w-full md:w-96">
+    <label for="name">Nueva categoría</label>
+    <input type="text" id="name" name="name" required maxlength="40" placeholder="p. ej. Mascotas">
   </div>
-  <div class="col-auto"><button type="submit" class="btn btn-primary">Crear</button></div>
+  <button type="submit" class="btn">Crear</button>
 </form>
 
-<p class="small text-body-secondary">
+<p class="text-muted-foreground mb-4 max-w-3xl text-sm">
   Son solo tuyas: otros usuarios tienen su propia lista. Al borrar una, sus movimientos pasan a «Otros»
   y se olvidan las reglas aprendidas que la usaban. «Otros» e «Ingresos» no se pueden borrar.
 </p>
-<ul class="list-group">
+<ul class="bg-card divide-y rounded-2xl border">
   {% for category in categories %}
-  <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <a href="/transactions?q={{ category.name | urlencode }}">{{ category.name }}</a>
-    <span class="d-flex gap-3 align-items-center">
-      <span class="text-body-secondary small">{{ category.transaction_count }} movimientos</span>
+  <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+    <a class="font-medium hover:underline" href="/transactions?q={{ category.name | urlencode }}">{{ category.name }}</a>
+    <span class="flex items-center gap-3">
+      <span class="text-muted-foreground text-sm">{{ category.transaction_count }} movimientos</span>
       {% if category.name in protected %}
-      <span class="badge text-bg-secondary">Necesaria</span>
+      <span class="badge" data-variant="secondary">Necesaria</span>
       {% else %}
       <form method="post" action="/categories/delete"
             data-confirm="¿Borrar «{{ category.name }}»?{% if category.transaction_count %} Sus {{ category.transaction_count }} movimientos pasarán a «Otros».{% endif %}">
         <input type="hidden" name="name" value="{{ category.name }}">
-        <button type="submit" class="btn btn-outline-danger btn-sm">Borrar</button>
+        <button type="submit" class="btn" data-variant="destructive" data-size="sm">Borrar</button>
       </form>
       {% endif %}
     </span>

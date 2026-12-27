@@ -43,3 +43,11 @@ jobs:
           uv run ruff format --check .
           uv run mypy
           uv run pytest
+
+      # Same Tailwind version as mise.toml: the committed app/static/app.css must match its source.
+      - name: Compiled CSS is up to date
+        run: |
+          curl -fsSLo /tmp/tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/v4.3.5/tailwindcss-linux-x64
+          chmod +x /tmp/tailwindcss
+          /tmp/tailwindcss -i app/static/src/app.css -o /tmp/app.css --minify
+          cmp /tmp/app.css app/static/app.css || { echo "::error::app/static/app.css is stale: run mise run css"; exit 1; }

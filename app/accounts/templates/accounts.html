@@ -1,31 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Cuentas · El Contable{% endblock %}
 {% block content %}
-<h1 class="h3 mb-3">Mis cuentas</h1>
-{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
-<form method="post" action="/accounts" class="row g-2 align-items-end mb-4">
-  <div class="col-12 col-md-6">
-    <label for="name" class="form-label">Nueva cuenta</label>
-    <input type="text" class="form-control" id="name" name="name" required maxlength="60" placeholder="p. ej. Principal, imagin">
+<h1 class="mb-6 text-2xl font-semibold tracking-tight">Mis cuentas</h1>
+{% if error %}<div class="alert mb-4" data-variant="destructive" role="alert"><section>{{ error }}</section></div>{% endif %}
+<form method="post" action="/accounts" class="mb-6 flex flex-wrap items-end gap-3">
+  <div class="field w-full md:w-96">
+    <label for="name">Nueva cuenta</label>
+    <input type="text" id="name" name="name" required maxlength="60" placeholder="p. ej. Principal, imagin">
   </div>
-  <div class="col-auto"><button type="submit" class="btn btn-primary">Crear</button></div>
+  <button type="submit" class="btn">Crear</button>
 </form>
 {% if accounts %}
-<ul class="list-group">
+<ul class="bg-card divide-y rounded-2xl border">
   {% for account in accounts %}
-  <li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <a href="/transactions?account_id={{ account.id }}">{{ account.name }}</a>
-    <span class="d-flex gap-3 align-items-center">
-      <span class="text-body-secondary">{{ account.transaction_count }} movimientos</span>
+  <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+    <a class="font-medium hover:underline" href="/transactions?account_id={{ account.id }}">{{ account.name }}</a>
+    <span class="flex items-center gap-3">
+      <span class="text-muted-foreground text-sm">{{ account.transaction_count }} movimientos</span>
       <form method="post" action="/accounts/{{ account.id }}/delete"
             data-confirm="¿Eliminar la cuenta «{{ account.name }}» y sus {{ account.transaction_count }} movimientos? No se puede deshacer.">
-        <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
+        <button type="submit" class="btn" data-variant="destructive" data-size="sm">Eliminar</button>
       </form>
     </span>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="text-body-secondary">Todavía no tienes cuentas. Crea una para poder importar movimientos.</p>
+<p class="text-muted-foreground">Todavía no tienes cuentas. Crea una para poder importar movimientos.</p>
 {% endif %}
 {% endblock %}
