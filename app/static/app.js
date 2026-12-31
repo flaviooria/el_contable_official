@@ -8,6 +8,51 @@ document.querySelectorAll("form[data-confirm]").forEach((form) => {
   });
 });
 
+// Saving overlay (Basecoat spinner, centred on the page) while a create/edit/delete is saved, so a slow save
+// is not clicked twice. Shown after 300 ms so quick background saves do not flash.
+const overlay = document.createElement("div");
+overlay.className = "fixed inset-0 z-50 hidden place-items-center bg-background/60";
+overlay.setAttribute("role", "status");
+overlay.innerHTML =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-10 animate-spin text-primary">' +
+  '<path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span class="sr-only"></span>';
+document.body.append(overlay);
+let pendingSaves = 0; // a counter, not a flag: two background saves can overlap
+const showSaving = () => {
+  pendingSaves += 1;
+  setTimeout(() => {
+    if (!pendingSaves) return;
+    overlay.classList.replace("hidden", "grid");
+    overlay.lastChild.textContent = "Guardando…";
+  }, 300);
+};
+const hideSaving = () => {
+  pendingSaves = Math.max(0, pendingSaves - 1);
+  if (pendingSaves) return;
+  overlay.classList.replace("grid", "hidden");
+  overlay.lastChild.textContent = "";
+};
+
+const SUBMIT_BUTTONS = "button:not([type=button]):not([type=reset]), input[type=submit]";
+// Full-page saves: listens on document so it runs after the form's own handlers (confirm, background save)
+// and skips any submit they cancelled.
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (event.defaultPrevented || form.method !== "post") return;
+  showSaving();
+  // Next tick: disabling now would drop the clicked button's name/value (Apartar/Sacar) from the request.
+  // Still needed with the overlay: it blocks clicks, not a second Enter.
+  setTimeout(() => form.querySelectorAll(SUBMIT_BUTTONS).forEach((button) => (button.disabled = true)));
+});
+// Back button (bfcache) restores the page as it was left: undo the busy state.
+window.addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  pendingSaves = 1;
+  hideSaving();
+  document.querySelectorAll(SUBMIT_BUTTONS).forEach((button) => (button.disabled = false));
+});
+
 // Basecoat Theme Switcher: its docs use an inline onclick, which the CSP blocks, so it is wired here.
 document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
   button.addEventListener("click", () => window.basecoat.theme.toggle());
@@ -49,6 +94,7 @@ const offerApplyToSimilar = (form, { concept, similar_count: count }) => {
   button.textContent = `Aplicar también a los otros ${count} de «${concept}»`; // textContent: no HTML injection
   button.addEventListener("click", async () => {
     button.disabled = true;
+    showSaving();
     try {
       const applied = await postJson(form.action.replace(/\/category$/, "/apply-similar"), new FormData(form));
       showCategory(applied.category, applied.transaction_ids);
@@ -59,6 +105,8 @@ const offerApplyToSimilar = (form, { concept, similar_count: count }) => {
     } catch {
       button.disabled = false;
       button.textContent = "No se pudo aplicar. Reintentar";
+    } finally {
+      hideSaving();
     }
   });
   form.after(button);
@@ -71,11 +119,13 @@ document.querySelectorAll("form[data-category-form]").forEach((form) => {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     form.parentElement.querySelector("[data-apply-similar]")?.remove();
+    showSaving();
     try {
       const result = await postJson(form.action, new FormData(form));
       showCategory(result.category, result.transaction_ids);
       saveStatus.textContent = `Categoría «${result.category}» guardada en este movimiento.`;
       if (result.similar_count > 0) offerApplyToSimilar(form, result);
+      hideSaving();
     } catch {
       select.classList.add("is-invalid");
       form.submit(); // native submit: skips this handler, regular full-page save
@@ -100,6 +150,7 @@ document.querySelectorAll("form[data-autosave-form]").forEach((form) => {
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    showSaving();
     try {
       const result = await postJson(form.action, new FormData(form));
       field.value = result[field.name];
@@ -107,6 +158,7 @@ document.querySelectorAll("form[data-autosave-form]").forEach((form) => {
       form.querySelector("[data-autosave-hint]")?.remove(); // now chosen by hand, no longer "detected"
       flash(field, "is-valid");
       saveStatus.textContent = AUTOSAVE_MESSAGES[field.name](field.value);
+      hideSaving();
     } catch {
       field.classList.add("is-invalid");
       form.submit();
